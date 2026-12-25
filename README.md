@@ -91,7 +91,7 @@ Progetti, idee, capitoli, personaggi, luoghi e indice semantico sono conservati 
 
 ## Build Android APK
 
-Sofia Studio usa Capacitor 8.7.2 per creare una versione Android dalla stessa interfaccia React. Il target Android supporta Android 8 (API 26) o successivi; la toolchain corrente di Capacitor 9 richiede Node.js 24 e Android Studio 2026.1.4 o superiore per lo sviluppo locale.
+Sofia Studio usa Capacitor 8.7.2 per creare una versione Android dalla stessa interfaccia React. Il target Android supporta Android 7 (API 24) o successivi. La build automatica usa Node.js 24, JDK 21 e Android SDK API 36.
 
 ### Build locale
 
@@ -118,14 +118,19 @@ La GitHub Action **Build Sofia Studio for Android** viene eseguita a ogni push s
 
 L'APK debug è installabile per prove e distribuzione diretta. Per la pubblicazione su Google Play serviranno una build release e una chiave di firma dedicata.
 
-### AI su Android
+### AI su Android: inferenza interamente sul telefono
 
-L'APK riutilizza le funzioni di scrittura, archivio, personaggi, luoghi e ricerca semantica. **Non incorpora Ollama né scarica un LLM dentro l'APK.** Nella schermata Impostazioni è possibile indicare l'indirizzo di un server Ollama raggiungibile dal telefono.
+La versione APK **non include Ollama e non richiede un PC o un server remoto**. Integra il runtime nativo **LiteRT-LM** e scarica il modello linguistico selezionato nella memoria privata dell'app. Il modello non viene inserito nell'APK, così il pacchetto di installazione resta più leggero.
 
-Configurazione consigliata:
-1. Avvia Ollama su un PC Linux collegato alla stessa rete Wi-Fi del telefono.
-2. Configura il servizio Ollama per accettare connessioni dalla rete locale (per una sessione di test: `OLLAMA_HOST=0.0.0.0:11434 ollama serve`).
-3. Recupera l'indirizzo IP locale del PC e inserisci in Sofia un URL come `http://192.168.1.20:11434`.
-4. Scarica i modelli sul PC tramite Ollama. Sofia userà il server per generazione, embedding e ricerca.
+Al primo avvio, apri **Impostazioni → Modello linguistico**. Sofia legge RAM totale e disponibile, architettura e spazio libero, quindi propone il modello più adatto:
 
-Usa questa configurazione soltanto su una rete fidata e non pubblicare la porta 11434 su Internet. Su Android 17 (API 37) Sofia richiede il permesso di rete locale prima di collegarsi a un host LAN; sulle versioni precedenti la richiesta non viene mostrata.
+| Profilo rilevato | Modello suggerito | Download |
+| --- | --- | ---: |
+| Almeno 8 GB di RAM, almeno 3,8 GB disponibili e 4,5 GB di spazio libero | Gemma 4 E2B IT | circa 2,48 GB |
+| Telefoni con meno memoria o meno spazio | Qwen3 0.6B | circa 614 MB |
+
+Puoi anche selezionare manualmente il modello. Sofia verifica lo spazio libero prima del download e controlla dimensione e hash SHA-256 del file prima di caricarlo nel motore. Se il backend GPU non è disponibile, prova il backend CPU.
+
+Il primo download richiede una connessione Internet. Dopo il download e il caricamento, generazione, scrittura dei capitoli e sviluppo dei personaggi avvengono localmente sul telefono e possono funzionare offline. La ricerca nella memoria narrativa su Android usa un indice testuale locale; l'indice semantico con embedding resta disponibile nella versione desktop.
+
+I modelli ufficiali provengono dalla raccolta [litert-community su Hugging Face](https://huggingface.co/litert-community).

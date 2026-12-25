@@ -565,7 +565,7 @@ function App() {
     characters: { eyebrow: "ATLANTE DEI PERSONAGGI", description: "Qui costruirai le schede dei personaggi.", detail: "Crea un progetto per definire protagonisti, relazioni, obiettivi e archi narrativi." },
     places: { eyebrow: "ATLANTE DEI LUOGHI", description: "Qui organizzerai le ambientazioni.", detail: "Crea un progetto per salvare luoghi, atmosfere e dettagli del mondo narrativo." },
     search: { eyebrow: "MEMORIA SEMANTICA", description: "Qui potrai cercare tra idee e capitoli per significato.", detail: "Crea un progetto e aggiungi contenuti per attivare la ricerca nella tua storia." },
-    settings: { eyebrow: "PREFERENZE", description: "Configura il collegamento al modello linguistico.", detail: "Puoi configurare la connessione anche senza creare un progetto." }
+    settings: { eyebrow: "PREFERENZE", description: "Gestisci il modello linguistico locale.", detail: "Puoi scaricare e configurare il modello AI anche senza creare un progetto." }
   };
 
   function navigateTo(next: Section) {
@@ -608,7 +608,7 @@ function App() {
           })}
         </nav>
         <div className="side-bottom">
-          <div className="local-status"><span className={ollamaOnline ? "status-dot online" : "status-dot"}/>{!sidebarCollapsed && <span>{ollamaOnline ? "AI locale connessa" : "AI locale non connessa"}</span>}</div>
+          <div className="local-status"><span className={ollamaOnline ? "status-dot online" : "status-dot"}/>{!sidebarCollapsed && <span>{runtime?.platform === "android" ? (androidModelLoaded ? "AI pronta sul telefono" : androidModelInstalled ? "Modello sul telefono" : "Modello non installato") : (ollamaOnline ? "AI locale connessa" : "AI locale non connessa")}</span>}</div>
           <button type="button" className={`nav-item ${section === "settings" ? "active" : ""}`} onClick={() => navigateTo("settings")} title="Impostazioni" aria-current={section === "settings" ? "page" : undefined}><Settings size={18}/>{!sidebarCollapsed && <span>Impostazioni</span>}</button>
           {!sidebarCollapsed && <div className="privacy-note"><div className="privacy-icon"><HardDrive size={14}/></div><span>I tuoi testi restano sul dispositivo. Nessun cloud obbligatorio.</span></div>}
         </div>
@@ -618,8 +618,8 @@ function App() {
         <header className="topbar">
           <div className="breadcrumb"><span>SOFIA STUDIO</span><ChevronRight size={13}/><strong>{sectionTitles[section]}</strong></div>
           <div className="topbar-actions">
-            <div className={`connection-pill ${ollamaOnline ? "connected" : ""}`}><span className="status-dot"/>{ollamaOnline ? "Ollama attivo" : "Ollama offline"}</div>
-            <button className="icon-btn" onClick={() => void refreshModels()} title="Aggiorna stato Ollama"><RefreshCw size={16}/></button>
+            <div className={`connection-pill ${ollamaOnline ? "connected" : ""}`}><span className="status-dot"/>{runtime?.platform === "android" ? (androidModelLoaded ? "AI pronta sul telefono" : androidModelInstalled ? "Modello scaricato" : "Modello da scaricare") : (ollamaOnline ? "Ollama attivo" : "Ollama offline")}</div>
+            <button className="icon-btn" onClick={() => void refreshModels(runtime?.platform === "android" ? "android" : "desktop")} title={runtime?.platform === "android" ? "Aggiorna modelli locali" : "Aggiorna stato Ollama"}><RefreshCw size={16}/></button>
             <button className="avatar-button" onClick={() => setSection("settings")}>S</button>
           </div>
         </header>
@@ -632,7 +632,7 @@ function App() {
               <h1>Ogni storia comincia<br/><i>da un'intuizione.</i></h1>
               <p>Raccogli idee, sviluppa personaggi, costruisci mondi e trasforma appunti sparsi in capitoli coerenti. La tua intelligenza artificiale lavora in locale, insieme a te.</p>
               <button className="primary-btn" onClick={() => setCreateProjectOpen(true)}><Plus size={17}/> Crea il primo progetto</button>
-              <div className="welcome-foot"><span><HardDrive size={14}/> Archivio locale</span><span><BrainCircuit size={14}/> AI con Ollama</span><span><BookOpen size={14}/> Capitoli collegati</span></div>
+              <div className="welcome-foot"><span><HardDrive size={14}/> Archivio locale</span><span><BrainCircuit size={14}/> {runtime?.platform === "android" ? "AI sul telefono" : "AI con Ollama"}</span><span><BookOpen size={14}/> Capitoli collegati</span></div>
             </div>
           ) : !project && section !== "settings" ? (
             <div className="content-wrap empty-project-page">
@@ -642,7 +642,7 @@ function App() {
                 <h3>{noProjectInfo[section].detail}</h3>
                 <p>La barra laterale resta sempre attiva: puoi passare da una sezione all'altra e creare il progetto quando sei pronto.</p>
                 <button className="primary-btn" onClick={() => setCreateProjectOpen(true)}><Plus size={16}/> Crea il primo progetto</button>
-                <button className="text-btn" onClick={() => setSection("settings")}><Cpu size={15}/> Oppure configura Ollama</button>
+                <button className="text-btn" onClick={() => setSection("settings")}><Cpu size={15}/> {runtime?.platform === "android" ? "Configura AI sul telefono" : "Oppure configura Ollama"}</button>
               </div>
             </div>
           ) : section === "home" ? (
@@ -826,7 +826,7 @@ function App() {
                     <div className="security-note"><HardDrive size={15}/><span>Modelli, cache e progetti restano nella memoria privata di questa app. La generazione viene eseguita sul dispositivo; Internet serve soltanto per scaricare il file del modello la prima volta.</span></div>
                     <div className="reindex-row">
                       <div><strong>Ricerca nella memoria narrativa</strong><small>Su Android la ricerca usa l'indice locale testuale; il modello linguistico viene usato per scrivere, sviluppare personaggi e capitoli.</small></div>
-                      <span className="badge-neutral">Offline</span>
+                      <span className="small-muted">Funziona offline</span>
                     </div>
                   </div>
                 </>

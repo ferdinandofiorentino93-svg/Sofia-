@@ -10,6 +10,7 @@ import {
 import { allForProject, deleteProjectData, exportProject, getAll, importProject, put, remove } from "./lib/db";
 import { chat, EMBEDDING_MODEL, OLLAMA_DOWNLOAD, recommendedWriterModel } from "./lib/ollama";
 import { indexEntity, semanticSearch } from "./lib/semantic";
+import { ON_DEVICE_MODELS, canDownloadOnDeviceModel, getOnDeviceModel, recommendOnDeviceModel } from "./lib/mobile-models";
 import type { Chapter, CharacterSheet, IdeaKind, IdeaNote, PlaceSheet, Project, SearchHit } from "./types";
 
 type Section = "home" | "ideas" | "manuscript" | "characters" | "places" | "search" | "settings";
@@ -61,7 +62,11 @@ function App() {
   const [runtime, setRuntime] = useState<RuntimeInfo | null>(null);
   const [installedModels, setInstalledModels] = useState<{name:string;size:number}[]>([]);
   const [ollamaOnline, setOllamaOnline] = useState(false);
-  const [ollamaEndpoint, setOllamaEndpoint] = useState(localStorage.getItem("sofia-ollama-base-url") || "http://127.0.0.1:11434");
+  const [androidModelId, setAndroidModelId] = useState(localStorage.getItem("sofia-android-model") || "");
+  const [androidModelStatus, setAndroidModelStatus] = useState<{
+    models: Array<{ id: string; name: string; fileName: string; installed: boolean; sizeBytes: number }>;
+    loadedModelId: string;
+  } | null>(null);
   const [writerModel, setWriterModel] = useState(localStorage.getItem("sofia-writer-model") || "qwen3:4b");
   const [embeddingModel, setEmbeddingModel] = useState(localStorage.getItem("sofia-embedding-model") || EMBEDDING_MODEL);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -85,6 +90,14 @@ function App() {
   const activeChapter = useMemo(() => chapters.find(c => c.id === activeChapterId) ?? null, [chapters, activeChapterId]);
   const memoryGiB = runtime ? runtime.totalMemory / (1024 ** 3) : 0;
   const recommended = runtime ? recommendedWriterModel(runtime.totalMemory) : { model: "qwen3:4b", reason: "Configurazione iniziale compatta." };
+  const androidRecommended = runtime?.platform === "android"
+    ? recommendOnDeviceModel(runtime.totalMemory, runtime.freeStorage ?? 0)
+    : ON_DEVICE_MODELS[1];
+  const activeAndroidModelId = androidModelId || androidRecommended.id;
+  const selectedAndroidModel = getOnDeviceModel(activeAndroidModelId);
+  const selectedAndroidModelStatus = androidModelStatus?.models.find(m => m.id === activeAndroidModelId);
+  const androidModelInstalled = Boolean(selectedAndroidModelStatus?.installed);
+  const androidModelLoaded = androidModelStatus?.loadedModelId === activeAndroidModelId;
   const writerInstalled = installedModels.some(m => m.name === writerModel || m.name.startsWith(writerModel.split(":")[0] + ":"));
   const embeddingInstalled = installedModels.some(m => m.name.startsWith(embeddingModel.split(":")[0] + ":"));
 
@@ -114,6 +127,9 @@ function App() {
   useEffect(() => {
     localStorage.setItem("sofia-embedding-model", embeddingModel);
   }, [embeddingModel]);
+  useEffect(() => {
+    if (androidModelId) localStorage.setItem("sofia-android-model", androidModelId);
+  }, [androidModelId]);
 
   async function boot() {
     try {

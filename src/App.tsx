@@ -682,7 +682,7 @@ function App() {
             </div>
           ) : (
             <div className="content-wrap">
-              <PageIntro eyebrow="PREFERENZE E MODELLI" title="La tua intelligenza artificiale, a casa tua." description={runtime?.platform === "android" ? "Sofia per Android si collega a Ollama installato sul tuo computer. Il telefono è l'interfaccia: i modelli vengono eseguiti e conservati sul PC." : "Sofia usa Ollama come motore locale. I testi non vengono inviati a servizi esterni: installi i modelli una volta e li usi sul tuo computer."}/>
+              <PageIntro eyebrow="PREFERENZE E MODELLI" title="La tua intelligenza artificiale, a casa tua." description={runtime?.platform === "android" ? "L'APK non contiene Ollama. Puoi collegarla a un server Ollama installato sul PC: i modelli vengono scaricati ed eseguiti sul computer, non dentro l'app." : "Sofia usa Ollama come motore locale. I testi non vengono inviati a servizi esterni: installi i modelli una volta e li usi sul tuo computer."}/>
               <div className="settings-grid">
                 <div className="panel settings-panel">
                   {runtime?.platform === "android" ? (

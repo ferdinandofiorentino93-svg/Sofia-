@@ -19,6 +19,14 @@ function ollamaBaseUrl(): string {
 
 async function ollamaRequest(path: string, payload?: Record<string, unknown>): Promise<any> {
   const base = ollamaBaseUrl();
+  const host = new URL(base).hostname;
+  const isLoopback = host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+  if (Capacitor.getPlatform() === "android" && !isLoopback) {
+    const permission = await LocalNetworkPermission.request();
+    if (!permission.granted) {
+      throw new Error("Permesso di rete locale non concesso. Abilitalo per collegarti al PC.");
+    }
+  }
   let response: Response;
   try {
     response = await fetch(base + path, {

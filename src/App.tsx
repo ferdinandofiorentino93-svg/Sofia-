@@ -825,7 +825,7 @@ function App() {
                           <div className="progress-track"><div style={{width: pullPercent + "%"}}/></div>
                         </div>
                       )}
-                      <p className="small-muted">Il primo download richiede una connessione Internet e può essere voluminoso. Una volta verificato e installato, il modello resta sul telefono e non serve un PC o un servizio esterno.</p>
+                      <p className="small-muted">Il primo download richiede una connessione Internet e può essere voluminoso. Una volta verificato e installato, il modello resta sul telefono e continua a funzionare anche senza connessione.</p>
                     </div>
                   </div>
                   <div className="panel ollama-panel">

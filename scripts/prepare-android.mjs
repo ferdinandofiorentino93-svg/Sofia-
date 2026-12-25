@@ -31,3 +31,67 @@ xml = xml.replace(
 
 fs.writeFileSync(manifestPath, xml);
 console.log("Android manifest configurato per rete e server Ollama nella LAN.");
+
+// Native runtime permission used by Android 17 when connecting to LAN Ollama hosts.
+const javaRoot = path.resolve("android/app/src/main/java/it/sofia/studio");
+fs.mkdirSync(javaRoot, { recursive: true });
+
+const pluginSource = `package it.sofia.studio;
+
+import android.os.Build;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+
+@CapacitorPlugin(
+    name = "LocalNetworkPermission",
+    permissions = {
+        @Permission(alias = "localNetwork", strings = {"android.permission.ACCESS_LOCAL_NETWORK"})
+    }
+)
+public class LocalNetworkPermissionPlugin extends Plugin {
+    @PluginMethod
+    public void request(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 37 || getPermissionState("localNetwork") == PermissionState.GRANTED) {
+            JSObject result = new JSObject();
+            result.put("granted", true);
+            call.resolve(result);
+            return;
+        }
+        requestPermissionForAlias("localNetwork", call, "localNetworkPermissionResult");
+    }
+
+    @PermissionCallback
+    private void localNetworkPermissionResult(PluginCall call) {
+        if (getPermissionState("localNetwork") == PermissionState.GRANTED) {
+            JSObject result = new JSObject();
+            result.put("granted", true);
+            call.resolve(result);
+        } else {
+            call.reject("Per collegarsi a Ollama nella rete locale serve il permesso Dispositivi nelle vicinanze.");
+        }
+    }
+}
+`;
+fs.writeFileSync(path.join(javaRoot, "LocalNetworkPermissionPlugin.java"), pluginSource);
+
+const activityPath = path.join(javaRoot, "MainActivity.java");
+const activitySource = `package it.sofia.studio;
+
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(LocalNetworkPermissionPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+}
+`;
+fs.writeFileSync(activityPath, activitySource);

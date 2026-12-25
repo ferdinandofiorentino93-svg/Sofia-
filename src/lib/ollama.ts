@@ -33,10 +33,11 @@ export async function chat(model: string, system: string, prompt: string, temper
   return result.trim();
 }
 
-export async function embed(text: string, model = EMBEDDING_MODEL): Promise<number[] | undefined> {
+export async function embed(text: string, model?: string): Promise<number[] | undefined> {
   const clean = text.trim().slice(0, 9000);
+  const selectedModel = model || localStorage.getItem("sofia-embedding-model") || EMBEDDING_MODEL;
   if (!clean) return undefined;
-  const response = await window.sofia.ollamaEmbed({ model, input: clean });
+  const response = await window.sofia.ollamaEmbed({ model: selectedModel, input: clean });
   return response.embeddings?.[0];
 }
 

@@ -7,8 +7,10 @@ export interface RuntimeInfo {
   arch: string;
   totalMemory: number;
   freeMemory: number;
+  freeStorage?: number;
   cpuCount: number;
   cpuModel: string;
+  deviceModel?: string;
   appVersion: string;
 }
 
@@ -20,6 +22,17 @@ export function recommendedWriterModel(totalMemory: number): { model: string; re
 }
 
 export async function chat(model: string, system: string, prompt: string, temperature = 0.82): Promise<string> {
+  const runtime = await window.sofia.systemInfo();
+  if (runtime.platform === "android") {
+    const modelId = localStorage.getItem("sofia-android-model") || "qwen3-0.6b";
+    if (!window.sofia.localGenerate) throw new Error("Il motore AI locale non è disponibile in questa versione dell'app.");
+    const response = await window.sofia.localGenerate({ modelId, system, prompt });
+    const text = response?.text;
+    if (typeof text !== "string" || !text.trim()) throw new Error("Il modello sul telefono non ha restituito testo. Riprova.");
+    return text.trim();
+  }
+
+  if (!window.sofia.ollamaChat) throw new Error("Il motore Ollama per Linux non è disponibile.");
   const response = await window.sofia.ollamaChat({
     model,
     messages: [
@@ -35,12 +48,18 @@ export async function chat(model: string, system: string, prompt: string, temper
 
 export async function embed(text: string, model?: string): Promise<number[] | undefined> {
   const clean = text.trim().slice(0, 9000);
-  const selectedModel = model || localStorage.getItem("sofia-embedding-model") || EMBEDDING_MODEL;
   if (!clean) return undefined;
+  const runtime = await window.sofia.systemInfo();
+  // Android uses the downloaded on-device text model; semantic lookup falls back
+  // to the local lexical index until a dedicated embedding runtime is available.
+  if (runtime.platform === "android") return undefined;
+  if (!window.sofia.ollamaEmbed) throw new Error("Modello embedding non disponibile.");
+  const selectedModel = model || localStorage.getItem("sofia-embedding-model") || EMBEDDING_MODEL;
   const response = await window.sofia.ollamaEmbed({ model: selectedModel, input: clean });
   return response.embeddings?.[0];
 }
 
 export async function pull(model: string): Promise<void> {
+  if (!window.sofia.ollamaPull) throw new Error("Il download Ollama è disponibile soltanto nella versione desktop.");
   await window.sofia.ollamaPull(model);
 }

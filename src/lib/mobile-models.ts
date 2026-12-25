@@ -43,10 +43,18 @@ export function getOnDeviceModel(id: string): OnDeviceModel {
   return model;
 }
 
-export function recommendOnDeviceModel(totalMemory: number, freeStorage: number): OnDeviceModel {
+export function recommendOnDeviceModel(
+  totalMemory: number,
+  freeStorage: number,
+  availableMemory: number = totalMemory
+): OnDeviceModel {
   const ramGiB = totalMemory / GIB;
+  const availableRamGiB = availableMemory / GIB;
   const storageGiB = freeStorage / GIB;
-  if (ramGiB >= 8 && storageGiB >= 4.5) return ON_DEVICE_MODELS[0];
+
+  // Gemma 4 E2B offers the stronger writing quality, but it needs a
+  // conservative RAM and storage headroom to avoid pressure on mid-range phones.
+  if (ramGiB >= 8 && availableRamGiB >= 3.8 && storageGiB >= 4.5) return ON_DEVICE_MODELS[0];
   return ON_DEVICE_MODELS[1];
 }
 

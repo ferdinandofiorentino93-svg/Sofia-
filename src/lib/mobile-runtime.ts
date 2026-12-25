@@ -1,9 +1,9 @@
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
 import { Clipboard } from "@capacitor/clipboard";
 
 const DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434";
-const GIB = 1024 ** 3;
+const GIB = 1024 ** 3;\n\ninterface LocalNetworkPermissionPlugin {\n  request(): Promise<{ granted: boolean }>;\n}\nconst LocalNetworkPermission = registerPlugin<LocalNetworkPermissionPlugin>("LocalNetworkPermission");
 
 function ollamaBaseUrl(): string {
   const configured = localStorage.getItem("sofia-ollama-base-url") || DEFAULT_OLLAMA_URL;

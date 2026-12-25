@@ -95,7 +95,7 @@ Sofia Studio usa Capacitor 9 per creare una versione Android dalla stessa interf
 
 ### Build locale
 
-Installa Node.js 24, Android Studio e l'Android SDK (API 37), poi esegui:
+Installa Node.js 24, Android Studio e l'Android SDK (API 36), poi esegui:
 
     npm install
     npm run build

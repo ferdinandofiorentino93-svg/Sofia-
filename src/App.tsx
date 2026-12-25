@@ -151,6 +151,10 @@ function App() {
     setPlaces(nextPlaces.sort((a,b) => a.name.localeCompare(b.name, "it")));
     if (nextChapters.length && !nextChapters.some(c => c.id === activeChapterId)) {
       setActiveChapterId(nextChapters[nextChapters.length - 1].id);
+      setEditingChapter(nextChapters[nextChapters.length - 1]);
+    } else if (!nextChapters.length) {
+      setActiveChapterId("");
+      setEditingChapter(null);
     }
   }
 
@@ -314,6 +318,36 @@ function App() {
     setSection("characters");
     setCharacterForm({ ...emptyCharacter(project?.id), name: note.title });
     notify("Compila la scheda a partire dall'appunto selezionato.");
+  }
+
+
+  async function rebuildSemanticIndex() {
+    if (!project) return;
+    setBusy("index-rebuild");
+    setError("");
+    try {
+      const [allIdeas, allChapters, allCharacters, allPlaces] = await Promise.all([
+        allForProject<IdeaNote>("ideas", project.id),
+        allForProject<Chapter>("chapters", project.id),
+        allForProject<CharacterSheet>("characters", project.id),
+        allForProject<PlaceSheet>("places", project.id)
+      ]);
+      for (const note of allIdeas) {
+        await indexEntity({ id: "idea:" + note.id, projectId: project.id, entityType: "idea", entityId: note.id, title: note.title, text: note.kind + ". " + note.content + ". Tag: " + note.tags.join(", ") });
+      }
+      for (const ch of allChapters) {
+        await indexEntity({ id: "chapter:" + ch.id, projectId: project.id, entityType: "chapter", entityId: ch.id, title: "Capitolo " + ch.number + ": " + ch.title, text: ch.summary + "\n" + ch.content });
+      }
+      for (const c of allCharacters) {
+        const text = [c.role,c.description,c.personality,c.goal,c.conflict,c.appearance,c.voice,c.relationships,c.locations,c.secrets,c.arc].filter(Boolean).join("\n");
+        await indexEntity({ id: "character:" + c.id, projectId: project.id, entityType: "character", entityId: c.id, title: c.name, text });
+      }
+      for (const p of allPlaces) {
+        const text = [p.description,p.atmosphere,p.history,p.details,p.narrativeRole].filter(Boolean).join("\n");
+        await indexEntity({ id: "place:" + p.id, projectId: project.id, entityType: "place", entityId: p.id, title: p.name, text });
+      }
+      notify("Indice semantico aggiornato: " + (allIdeas.length + allChapters.length + allCharacters.length + allPlaces.length) + " contenuti.");
+    } catch (e) { report(e); } finally { setBusy(""); }
   }
 
   async function removeChapter(chapter: Chapter) {
@@ -596,7 +630,7 @@ function App() {
                 <div className="terminal-command"><code>curl -fsSL https://ollama.com/install.sh | sh</code><button className="icon-btn" onClick={()=>void window.sofia.copy("curl -fsSL https://ollama.com/install.sh | sh")} title="Copia comando"><Copy size={15}/></button></div>
                 {pullStatus && <div className="pull-progress"><div className="pull-label"><span>{pullStatus}</span><strong>{pullPercent}%</strong></div><div className="progress-track"><div style={{width:`${pullPercent}%`}}/></div></div>}
                 <div className="installed-models"><strong>Modelli rilevati</strong>{installedModels.length ? installedModels.map(m=><span key={m.name}>{m.name}<small>{formatSize(m.size)}</small></span>) : <p>{ollamaOnline?"Nessun modello ancora installato.":"Avvia Ollama per vedere i modelli disponibili."}</p>}</div>
-                <div className="security-note"><HardDrive size={15}/><span>I progetti sono salvati in IndexedDB nel profilo locale dell'applicazione. Le richieste ai modelli passano solo attraverso il servizio Ollama su 127.0.0.1.</span></div>
+                <div className="security-note"><HardDrive size={15}/><span>I progetti sono salvati in IndexedDB nel profilo locale dell'applicazione. Le richieste ai modelli passano solo attraverso il servizio Ollama su 127.0.0.1.</span></div><div className="reindex-row"><div><strong>Ricostruisci l’indice semantico</strong><small>Rigenera gli embedding di note, capitoli, personaggi e luoghi dopo aver installato il modello di ricerca.</small></div><button className="outline-btn" onClick={()=>void rebuildSemanticIndex()} disabled={!ollamaOnline || !embeddingInstalled || busy==="index-rebuild"}>{busy==="index-rebuild"?<LoaderCircle className="spin" size={15}/>:<RefreshCw size={15}/>} Aggiorna indice</button></div>
               </div>
 
               <div className="panel backup-panel">

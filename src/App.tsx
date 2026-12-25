@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import {
   BookOpen, Sparkles, Lightbulb, Users, MapPin, Search, Settings, Plus, ChevronRight,
   ChevronDown, PanelLeftClose, PanelLeftOpen, WandSparkles, Save, Download, Upload,

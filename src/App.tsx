@@ -119,6 +119,10 @@ function App() {
     try {
       const [info, list] = await Promise.all([window.sofia.systemInfo(), getAll<Project>("projects")]);
       setRuntime(info);
+      if (info.platform === "android") {
+        // On Android 127.0.0.1 points to the phone, not the Ollama PC.
+        setOllamaEndpoint(localStorage.getItem("sofia-ollama-base-url") || "");
+      }
       setProjects(list.sort((a,b) => b.updatedAt - a.updatedAt));
       if (list.length) setProject(list[0]);
       await refreshModels();
@@ -149,6 +153,9 @@ function App() {
       }
       if (parsed.username || parsed.password) {
         throw new Error("Non inserire credenziali nell'indirizzo del server.");
+      }
+      if (runtime?.platform === "android" && ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname)) {
+        throw new Error("127.0.0.1 indica il telefono. Inserisci l'indirizzo IP del computer che esegue Ollama, ad esempio http://192.168.1.20:11434.");
       }
       const cleaned = parsed.origin.replace(/\/$/, "") + parsed.pathname.replace(/\/$/, "");
       localStorage.setItem("sofia-ollama-base-url", cleaned);
@@ -422,15 +429,33 @@ function App() {
   }
 
   async function downloadModel(model: string) {
-    if (!ollamaOnline) { setError("Ollama non è raggiungibile. Avvialo prima di scaricare un modello."); return; }
-    setPullStatus("Preparazione download…"); setPullPercent(0); setBusy(`pull:${model}`);
+    if (runtime?.platform === "android" && !localStorage.getItem("sofia-ollama-base-url")) {
+      setError("Per scaricare il modello, collega prima Sofia al PC che esegue Ollama. Inserisci l'indirizzo IP del PC nel riquadro di connessione qui sotto.");
+      document.getElementById("android-ollama-setup")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    if (!ollamaOnline) {
+      setError(runtime?.platform === "android"
+        ? "Il PC non è collegato. Avvia Ollama sul computer, controlla il Wi-Fi e premi «Salva e verifica connessione»."
+        : "Ollama non è raggiungibile. Avvialo prima di scaricare un modello.");
+      document.getElementById("android-ollama-setup")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    setPullStatus(runtime?.platform === "android" ? `Download di ${model} sul computer in corso…` : "Preparazione download…");
+    setPullPercent(0);
+    setBusy(`pull:${model}`);
     try {
       await window.sofia.ollamaPull(model);
       await refreshModels();
-      setPullPercent(100); setPullStatus("Modello pronto");
-      notify(`${model} installato.`);
-    } catch (e) { report(e); }
-    finally { setBusy(""); window.setTimeout(() => { setPullStatus(""); setPullPercent(0); }, 4500); }
+      setPullPercent(100);
+      setPullStatus("Modello pronto");
+      notify(runtime?.platform === "android" ? `${model} scaricato sul computer collegato.` : `${model} installato.`);
+    } catch (e) {
+      report(e);
+    } finally {
+      setBusy("");
+      window.setTimeout(() => { setPullStatus(""); setPullPercent(0); }, 4500);
+    }
   }
 
   async function openSearchHit(hit: SearchHit) {

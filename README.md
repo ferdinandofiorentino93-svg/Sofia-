@@ -87,3 +87,45 @@ Progetti, idee, capitoli, personaggi, luoghi e indice semantico sono conservati 
 - La ricerca semantica richiede il modello embedding; in sua assenza Sofia usa una ricerca lessicale di ripiego.
 - Le schede generate dall'AI sono bozze da rivedere e approvare: l'autore mantiene il controllo sul canone narrativo.
 - La build CI iniziale produce pacchetti Linux x86_64; ARM64 non è ancora incluso.
+
+
+## Build Android APK
+
+Sofia Studio usa Capacitor 9 per creare una versione Android dalla stessa interfaccia React. Il target Android supporta Android 8 (API 26) o successivi; la toolchain corrente di Capacitor 9 richiede Node.js 24 e Android Studio 2026.1.4 o superiore per lo sviluppo locale.
+
+### Build locale
+
+Installa Node.js 24, Android Studio e l'Android SDK (API 37), poi esegui:
+
+    npm install
+    npm run build
+    npm run android:setup
+    node scripts/prepare-android.mjs
+    cd android
+    ./gradlew assembleDebug
+
+Per ricompilare dopo le modifiche all'app, dalla cartella principale:
+
+    npm run android:debug
+
+Il file installabile viene prodotto in:
+
+    android/app/build/outputs/apk/debug/app-debug.apk
+
+### Build automatica
+
+La GitHub Action **Build Sofia Studio for Android** viene eseguita a ogni push su `main` e manualmente da GitHub Actions. Genera un APK debug firmato con la chiave debug di Gradle e lo pubblica nell'artifact `sofia-studio-android-apk` (conservato per 30 giorni).
+
+L'APK debug è installabile per prove e distribuzione diretta. Per la pubblicazione su Google Play serviranno una build release e una chiave di firma dedicata.
+
+### AI su Android
+
+L'APK riutilizza le funzioni di scrittura, archivio, personaggi, luoghi e ricerca semantica. **Non incorpora Ollama né scarica un LLM dentro l'APK.** Nella schermata Impostazioni è possibile indicare l'indirizzo di un server Ollama raggiungibile dal telefono.
+
+Configurazione consigliata:
+1. Avvia Ollama su un PC Linux collegato alla stessa rete Wi-Fi del telefono.
+2. Configura il servizio Ollama per accettare connessioni dalla rete locale (per una sessione di test: `OLLAMA_HOST=0.0.0.0:11434 ollama serve`).
+3. Recupera l'indirizzo IP locale del PC e inserisci in Sofia un URL come `http://192.168.1.20:11434`.
+4. Scarica i modelli sul PC tramite Ollama. Sofia userà il server per generazione, embedding e ricerca.
+
+Usa questa configurazione soltanto su una rete fidata e non pubblicare la porta 11434 su Internet. Su Android 17 (API 37) Sofia richiede il permesso di rete locale prima di collegarsi a un host LAN; sulle versioni precedenti la richiesta non viene mostrata.

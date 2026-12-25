@@ -32,8 +32,8 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Install Android 17 SDK platform
-        run: sdkmanager "platforms;android-37" "platform-tools"
+      - name: Install Android 16 SDK platform
+        run: sdkmanager "platforms;android-36" "platform-tools"
 
       - name: Install JavaScript dependencies
         run: npm install --no-audit --no-fund

@@ -135,20 +135,46 @@ function App() {
     try {
       const [info, list] = await Promise.all([window.sofia.systemInfo(), getAll<Project>("projects")]);
       setRuntime(info);
-      if (info.platform === "android") {
-        // On Android 127.0.0.1 points to the phone, not the Ollama PC.
-        setOllamaEndpoint(localStorage.getItem("sofia-ollama-base-url") || "");
-      }
       setProjects(list.sort((a,b) => b.updatedAt - a.updatedAt));
       if (list.length) setProject(list[0]);
-      await refreshModels();
+      if (info.platform === "android") {
+        const preferred = localStorage.getItem("sofia-android-model") ||
+          recommendOnDeviceModel(info.totalMemory, info.freeStorage ?? 0).id;
+        setAndroidModelId(preferred);
+        await refreshModels("android", info, preferred);
+      } else {
+        await refreshModels("desktop", info);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Avvio non riuscito.");
     }
   }
 
-  async function refreshModels(): Promise<boolean> {
+  async function refreshModels(platformOverride?: string, deviceInfo?: RuntimeInfo, selectedModelId?: string): Promise<boolean> {
+    if ((platformOverride || runtime?.platform) === "android") {
+      try {
+        if (!window.sofia.localModelStatus) throw new Error("Runtime AI locale non disponibile.");
+        const status = await window.sofia.localModelStatus();
+        setAndroidModelStatus(status);
+        const selectedId = selectedModelId || androidModelId ||
+          recommendOnDeviceModel((deviceInfo || runtime)?.totalMemory ?? 0, (deviceInfo || runtime)?.freeStorage ?? 0).id;
+        const installed = status.models.filter(model => model.installed);
+        setInstalledModels(installed.map(model => ({ name: model.name, size: model.sizeBytes })));
+        const selectedInstalled = status.models.some(model => model.id === selectedId && model.installed);
+        setOllamaOnline(selectedInstalled);
+        setError("");
+        return selectedInstalled;
+      } catch (error) {
+        setAndroidModelStatus(null);
+        setInstalledModels([]);
+        setOllamaOnline(false);
+        if (error instanceof Error) setError(error.message);
+        return false;
+      }
+    }
+
     try {
+      if (!window.sofia.ollamaStatus) throw new Error("Runtime Ollama non disponibile.");
       const models = await window.sofia.ollamaStatus();
       setInstalledModels(models);
       setOllamaOnline(true);
@@ -161,26 +187,22 @@ function App() {
     }
   }
 
-  async function saveAndroidOllamaEndpoint() {
+  async function loadAndroidModel(modelId: string) {
+    if (!window.sofia.loadLocalModel) {
+      setError("Il runtime AI sul telefono non è disponibile in questa build.");
+      return;
+    }
+    setBusy("load:" + modelId);
+    setPullStatus("Caricamento del modello nella memoria del telefono…");
     try {
-      const parsed = new URL(ollamaEndpoint.trim());
-      if (!["http:", "https:"].includes(parsed.protocol)) {
-        throw new Error("L'indirizzo deve iniziare con http:// oppure https://.");
-      }
-      if (parsed.username || parsed.password) {
-        throw new Error("Non inserire credenziali nell'indirizzo del server.");
-      }
-      if (runtime?.platform === "android" && ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname)) {
-        throw new Error("127.0.0.1 indica il telefono. Inserisci l'indirizzo IP del computer che esegue Ollama, ad esempio http://192.168.1.20:11434.");
-      }
-      const cleaned = parsed.origin.replace(/\/$/, "") + parsed.pathname.replace(/\/$/, "");
-      localStorage.setItem("sofia-ollama-base-url", cleaned);
-      setOllamaEndpoint(cleaned);
-      const connected = await refreshModels();
-      if (connected) notify("Server Ollama collegato. Modelli rilevati.");
-      else setError("Server non raggiungibile. Controlla indirizzo, Wi-Fi e configurazione di Ollama sul PC.");
+      await window.sofia.loadLocalModel(modelId);
+      await refreshModels("android", runtime ?? undefined, modelId);
+      notify("Modello caricato. L'intelligenza artificiale è pronta sul telefono.");
     } catch (e) {
       report(e);
+    } finally {
+      setBusy("");
+      window.setTimeout(() => setPullStatus(""), 5000);
     }
   }
 

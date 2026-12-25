@@ -91,7 +91,7 @@ function App() {
   const memoryGiB = runtime ? runtime.totalMemory / (1024 ** 3) : 0;
   const recommended = runtime ? recommendedWriterModel(runtime.totalMemory) : { model: "qwen3:4b", reason: "Configurazione iniziale compatta." };
   const androidRecommended = runtime?.platform === "android"
-    ? recommendOnDeviceModel(runtime.totalMemory, runtime.freeStorage ?? 0)
+    ? recommendOnDeviceModel(runtime.totalMemory, runtime.freeStorage ?? 0, runtime.freeMemory)
     : ON_DEVICE_MODELS[1];
   const activeAndroidModelId = androidModelId || androidRecommended.id;
   const selectedAndroidModel = getOnDeviceModel(activeAndroidModelId);
@@ -144,7 +144,7 @@ function App() {
       if (list.length) setProject(list[0]);
       if (info.platform === "android") {
         const preferred = localStorage.getItem("sofia-android-model") ||
-          recommendOnDeviceModel(info.totalMemory, info.freeStorage ?? 0).id;
+          recommendOnDeviceModel(info.totalMemory, info.freeStorage ?? 0, info.freeMemory).id;
         setAndroidModelId(preferred);
         await refreshModels("android", info, preferred);
       } else {

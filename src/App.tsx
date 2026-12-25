@@ -293,7 +293,7 @@ function App() {
   }
 
   async function generateChapter() {
-    if (!project || !ollamaOnline) { setError("Avvia Ollama prima di generare un capitolo."); return; }
+    if (!project || !ollamaOnline) { setError(runtime?.platform === "android" ? "Scarica il modello linguistico nelle Impostazioni prima di generare un capitolo." : "Avvia Ollama prima di generare un capitolo."); return; }
     if (!chapterDraft.direction.trim()) { setError("Aggiungi almeno un'indicazione creativa per il capitolo."); return; }
     setBusy("chapter-generate");
     setError("");
@@ -340,7 +340,8 @@ function App() {
   }
 
   async function generateCharacterSheet() {
-    if (!project || !characterQuery.trim() || !ollamaOnline) { setError("Inserisci un nome o una descrizione e verifica che Ollama sia avviato."); return; }
+    if (!project || !characterQuery.trim()) { setError("Inserisci un nome o una descrizione del personaggio."); return; }
+    if (!ollamaOnline) { setError(runtime?.platform === "android" ? "Scarica il modello linguistico nelle Impostazioni prima di ricostruire una scheda." : "Verifica che Ollama sia avviato."); return; }
     setBusy("character-ai");
     setError("");
     try {
@@ -684,7 +685,7 @@ function App() {
                 <div className="panel assistant-panel">
                   <div className="assistant-symbol"><Sparkles size={19}/></div><span className="eyebrow">SOFIA AI</span><h3>Una voce in più<br/>nel tuo laboratorio.</h3>
                   <p>Metti in relazione appunti, dialoghi e dettagli del mondo narrativo. Sofia recupera il contesto prima di aiutarti a scrivere.</p>
-                  <div className="assistant-model"><span className={ollamaOnline ? "status-dot online" : "status-dot"}/><div><strong>{writerModel}</strong><small>{ollamaOnline ? "Pronto a collaborare" : "Configura Ollama per iniziare"}</small></div></div>
+                  <div className="assistant-model"><span className={ollamaOnline ? "status-dot online" : "status-dot"}/><div><strong>{writerModel}</strong><small>{ollamaOnline ? "Pronto a collaborare" : runtime?.platform === "android" ? "Scarica il modello per iniziare" : "Configura Ollama per iniziare"}</small></div></div>
                   <button className="outline-btn" onClick={() => setSection("settings")}>Configura assistente <ChevronRight size={15}/></button>
                 </div>
               </div>

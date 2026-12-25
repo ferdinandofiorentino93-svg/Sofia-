@@ -91,7 +91,7 @@ Progetti, idee, capitoli, personaggi, luoghi e indice semantico sono conservati 
 
 ## Build Android APK
 
-Sofia Studio usa Capacitor 9 per creare una versione Android dalla stessa interfaccia React. Il target Android supporta Android 8 (API 26) o successivi; la toolchain corrente di Capacitor 9 richiede Node.js 24 e Android Studio 2026.1.4 o superiore per lo sviluppo locale.
+Sofia Studio usa Capacitor 8.7.2 per creare una versione Android dalla stessa interfaccia React. Il target Android supporta Android 8 (API 26) o successivi; la toolchain corrente di Capacitor 9 richiede Node.js 24 e Android Studio 2026.1.4 o superiore per lo sviluppo locale.
 
 ### Build locale
 

@@ -3,7 +3,12 @@ import { Browser } from "@capacitor/browser";
 import { Clipboard } from "@capacitor/clipboard";
 
 const DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434";
-const GIB = 1024 ** 3;\n\ninterface LocalNetworkPermissionPlugin {\n  request(): Promise<{ granted: boolean }>;\n}\nconst LocalNetworkPermission = registerPlugin<LocalNetworkPermissionPlugin>("LocalNetworkPermission");
+const GIB = 1024 ** 3;
+
+interface LocalNetworkPermissionPlugin {
+  request(): Promise<{ granted: boolean }>;
+}
+const LocalNetworkPermission = registerPlugin<LocalNetworkPermissionPlugin>("LocalNetworkPermission");
 
 function ollamaBaseUrl(): string {
   const configured = localStorage.getItem("sofia-ollama-base-url") || DEFAULT_OLLAMA_URL;
@@ -19,6 +24,14 @@ function ollamaBaseUrl(): string {
 
 async function ollamaRequest(path: string, payload?: Record<string, unknown>): Promise<any> {
   const base = ollamaBaseUrl();
+  const host = new URL(base).hostname;
+  const isLoopback = host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+  if (Capacitor.getPlatform() === "android" && !isLoopback) {
+    const permission = await LocalNetworkPermission.request();
+    if (!permission.granted) {
+      throw new Error("Permesso di rete locale non concesso. Abilitalo per collegarti al PC.");
+    }
+  }
   const host = new URL(base).hostname;
   const isLoopback = host === "localhost" || host === "127.0.0.1" || host === "[::1]";
   if (Capacitor.getPlatform() === "android" && !isLoopback) {

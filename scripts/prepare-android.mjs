@@ -52,18 +52,19 @@ const legacyPlugin = path.join(javaRoot, "LocalNetworkPermissionPlugin.java");
 if (fs.existsSync(legacyPlugin)) fs.unlinkSync(legacyPlugin);
 
 const activityPath = path.join(javaRoot, "MainActivity.java");
-const activitySource = \`package it.sofia.studio;
-
-import android.os.Bundle;
-import com.getcapacitor.BridgeActivity;
-
-public class MainActivity extends BridgeActivity {
-    @Override
-    public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(OnDeviceAIPlugin.class);
-        super.onCreate(savedInstanceState);
-    }
-}
-\`;
+const activitySource = [
+  "package it.sofia.studio;",
+  "",
+  "import android.os.Bundle;",
+  "import com.getcapacitor.BridgeActivity;",
+  "",
+  "public class MainActivity extends BridgeActivity {",
+  "    @Override",
+  "    public void onCreate(Bundle savedInstanceState) {",
+  "        registerPlugin(OnDeviceAIPlugin.class);",
+  "        super.onCreate(savedInstanceState);",
+  "    }",
+  "}"
+].join("\n");;
 fs.writeFileSync(activityPath, activitySource);
 console.log("Bridge Android on-device AI configurato: diagnosi hardware, download verificato, caricamento e generazione locale.");

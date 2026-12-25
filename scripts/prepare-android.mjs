@@ -38,11 +38,11 @@ if (!fs.existsSync(variablesPath)) {
   throw new Error("variables.gradle non trovato: il progetto Android non è stato generato correttamente.");
 }
 let variables = fs.readFileSync(variablesPath, "utf8");
-variables = variables.replace(/compileSdkVersion\\s*=\\s*\\d+/, "compileSdkVersion = 36");
-variables = variables.replace(/targetSdkVersion\\s*=\\s*\\d+/, "targetSdkVersion = 36");
+variables = variables.replace(/compileSdkVersion\s*=\s*\d+/, "compileSdkVersion = 36");
+variables = variables.replace(/targetSdkVersion\s*=\s*\d+/, "targetSdkVersion = 36");
 fs.writeFileSync(variablesPath, variables);
 console.log("Android SDK impostato su API 36 per la build CI.");
-\n// Native runtime permission used by Android 17 when connecting to LAN Ollama hosts.
+// Native runtime permission used by Android 17 when connecting to LAN Ollama hosts.
 const javaRoot = path.resolve("android/app/src/main/java/it/sofia/studio");
 fs.mkdirSync(javaRoot, { recursive: true });
 

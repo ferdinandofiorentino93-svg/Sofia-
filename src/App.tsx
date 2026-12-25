@@ -503,7 +503,7 @@ function App() {
         </header>
 
         <div className="page-scroll">
-          {!project ? (
+          {!project && section === "home" ? (
             <div className="welcome-screen">
               <div className="welcome-orb"><Feather size={34}/></div>
               <span className="eyebrow">IL TUO SPAZIO CREATIVO PRIVATO</span>
@@ -511,6 +511,17 @@ function App() {
               <p>Raccogli idee, sviluppa personaggi, costruisci mondi e trasforma appunti sparsi in capitoli coerenti. La tua intelligenza artificiale lavora in locale, insieme a te.</p>
               <button className="primary-btn" onClick={() => setCreateProjectOpen(true)}><Plus size={17}/> Crea il primo progetto</button>
               <div className="welcome-foot"><span><HardDrive size={14}/> Archivio locale</span><span><BrainCircuit size={14}/> AI con Ollama</span><span><BookOpen size={14}/> Capitoli collegati</span></div>
+            </div>
+          ) : !project && section !== "settings" ? (
+            <div className="content-wrap empty-project-page">
+              <PageIntro eyebrow="PRIMO PASSO" title={sectionTitles[section]} description="La navigazione è disponibile. Per lavorare in questa sezione, crea prima un progetto: raccoglierai qui idee, capitoli, personaggi, luoghi e ricerche."/>
+              <div className="panel empty-project-panel">
+                <div className="panel-round-icon"><BookOpen size={20}/></div>
+                <h3>Comincia da un nuovo progetto</h3>
+                <p>Ogni progetto ha il proprio archivio locale e tiene separate le storie, le note e le schede dei personaggi.</p>
+                <button className="primary-btn" onClick={() => setCreateProjectOpen(true)}><Plus size={16}/> Crea il primo progetto</button>
+                <button className="text-btn" onClick={() => setSection("settings")}><Cpu size={15}/> Oppure configura Ollama</button>
+              </div>
             </div>
           ) : section === "home" ? (
             <div className="content-wrap">
@@ -623,15 +634,26 @@ function App() {
             </div>
           ) : (
             <div className="content-wrap">
-              <PageIntro eyebrow="PREFERENZE E MODELLI" title="La tua intelligenza artificiale, a casa tua." description="Sofia usa Ollama come motore locale. I testi non vengono inviati a servizi esterni: installi i modelli una volta e li usi sul tuo computer."/>
+              <PageIntro eyebrow="PREFERENZE E MODELLI" title="La tua intelligenza artificiale, a casa tua." description={runtime?.platform === "android" ? "Sofia per Android si collega a Ollama installato sul tuo computer. Il telefono è l'interfaccia: i modelli vengono eseguiti e conservati sul PC." : "Sofia usa Ollama come motore locale. I testi non vengono inviati a servizi esterni: installi i modelli una volta e li usi sul tuo computer."}/>
               <div className="settings-grid">
                 <div className="panel settings-panel">
-                  <div className="settings-heading"><div className="settings-icon"><Cpu size={18}/></div><div><span className="eyebrow">SISTEMA RILEVATO</span><h3>Risorse del dispositivo</h3></div></div>
-                  <div className="hardware-row"><span>Sistema operativo</span><strong>{runtime?.platform === "linux" ? "Linux" : runtime?.platform || "Rilevamento…" } · {runtime?.arch || "—"}</strong></div>
-                  <div className="hardware-row"><span>Memoria RAM</span><strong>{runtime ? `${memoryGiB.toFixed(1)} GB` : "—"}</strong></div>
-                  <div className="hardware-row"><span>Processori logici</span><strong>{runtime?.cpuCount ?? "—"}</strong></div>
-                  <div className="hardware-row"><span>Processore</span><strong className="hardware-cpu">{runtime?.cpuModel || "—"}</strong></div>
-                  <div className="recommendation"><div className="recommendation-head"><Sparkles size={15}/> MODELLO CONSIGLIATO</div><strong>{recommended.model}</strong><p>{recommended.reason}</p><button className="outline-btn" onClick={()=>setWriterModel(recommended.model)}>Usa questo modello</button></div>
+                  {runtime?.platform === "android" ? (
+                    <>
+                      <div className="settings-heading"><div className="settings-icon"><Cpu size={18}/></div><div><span className="eyebrow">DISPOSITIVO CLIENT</span><h3>Android collegato al PC</h3></div></div>
+                      <div className="hardware-row"><span>Dispositivo</span><strong>Telefono Android</strong></div>
+                      <p className="small-muted">La RAM del telefono non determina quali modelli può eseguire Ollama: il motore AI gira sul computer collegato. Scegli il modello in base alla RAM e alla GPU del PC.</p>
+                      <div className="recommendation"><div className="recommendation-head"><Sparkles size={15}/> PUNTO DI PARTENZA PRUDENTE</div><strong>qwen3:4b</strong><p>Modello compatto per iniziare. Su un PC più potente puoi selezionare Qwen 3 8B o 14B dal menu del modello di scrittura.</p><button className="outline-btn" onClick={()=>setWriterModel("qwen3:4b")}>Seleziona Qwen 3 · 4B</button></div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="settings-heading"><div className="settings-icon"><Cpu size={18}/></div><div><span className="eyebrow">SISTEMA RILEVATO</span><h3>Risorse del dispositivo</h3></div></div>
+                      <div className="hardware-row"><span>Sistema operativo</span><strong>{runtime?.platform === "linux" ? "Linux" : runtime?.platform || "Rilevamento…" } · {runtime?.arch || "—"}</strong></div>
+                      <div className="hardware-row"><span>Memoria RAM</span><strong>{runtime ? `${memoryGiB.toFixed(1)} GB` : "—"}</strong></div>
+                      <div className="hardware-row"><span>Processori logici</span><strong>{runtime?.cpuCount ?? "—"}</strong></div>
+                      <div className="hardware-row"><span>Processore</span><strong className="hardware-cpu">{runtime?.cpuModel || "—"}</strong></div>
+                      <div className="recommendation"><div className="recommendation-head"><Sparkles size={15}/> MODELLO CONSIGLIATO</div><strong>{recommended.model}</strong><p>{recommended.reason}</p><button className="outline-btn" onClick={()=>setWriterModel(recommended.model)}>Usa questo modello</button></div>
+                    </>
+                  )}
                 </div>
                 <div className="panel settings-panel">
                   <div className="settings-heading"><div className="settings-icon violet"><BrainCircuit size={18}/></div><div><span className="eyebrow">MOTORE DI SCRITTURA</span><h3>Modello generativo</h3></div></div>
@@ -649,17 +671,25 @@ function App() {
 
               <div className="panel ollama-panel">
                 <div className="ollama-brand"><div className="ollama-mark">O</div><div><span className="eyebrow">MOTORE LOCALE</span><h3>Ollama</h3><p>{runtime?.platform === "android" ? "Collega Sofia a Ollama sul dispositivo o su un computer nella stessa rete." : "Gestisce i modelli direttamente sul tuo Linux."}</p></div><span className={`connection-pill ${ollamaOnline?"connected":""}`}><span className="status-dot"/>{ollamaOnline?"Connesso":"Non rilevato"}</span></div>
-                <div className="ollama-actions"><button className="primary-btn" onClick={()=>void window.sofia.openExternal(OLLAMA_DOWNLOAD)}><Download size={16}/> {runtime?.platform === "android" ? "Scarica Ollama sul PC Linux" : "Scarica Ollama per Linux"} <ArrowUpRight size={14}/></button><button className="outline-btn" onClick={()=>void refreshModels()}><RefreshCw size={15}/> Verifica connessione</button></div>{runtime?.platform === "android" && <div className="mobile-server-config"><div><strong>Indirizzo del server Ollama</strong><p>L’APK non include un motore AI Android. Puoi usare Ollama sul PC Linux collegato allo stesso Wi-Fi e inserire qui il suo indirizzo locale.</p></div><label>URL Ollama<input value={ollamaEndpoint} onChange={e=>setOllamaEndpoint(e.target.value)} placeholder="http://192.168.1.20:11434"/></label><button className="outline-btn" onClick={()=>void saveAndroidOllamaEndpoint()}><Check size={15}/> Salva e verifica</button><small>Sul PC, Ollama deve accettare connessioni dalla rete locale. Usa questa modalità solo su una rete fidata e non esporre la porta 11434 su Internet.</small></div>}
+                <div className="ollama-actions"><button className="primary-btn" onClick={()=>void window.sofia.openExternal(OLLAMA_DOWNLOAD)}><Download size={16}/> {runtime?.platform === "android" ? "Scarica Ollama sul PC Linux" : "Scarica Ollama per Linux"} <ArrowUpRight size={14}/></button><button className="outline-btn" onClick={()=>void refreshModels()}><RefreshCw size={15}/> Verifica connessione</button></div>{runtime?.platform === "android" && <div className="mobile-server-config">
+                  <div><strong>1. Installa Ollama sul computer</strong><p>L'app ufficiale di Ollama va installata sul PC che esegue i modelli, non dentro Sofia Android. Apri il download ufficiale per Linux, poi installa e avvia Ollama sul computer.</p></div>
+                  <button className="primary-btn" onClick={()=>void window.sofia.openExternal(OLLAMA_DOWNLOAD)}><Download size={15}/> Download ufficiale Ollama per Linux <ArrowUpRight size={14}/></button>
+                  <div><strong>2. Scarica i modelli sul PC</strong><p>Nel terminale del computer esegui questi comandi:</p><code>ollama pull qwen3:4b</code><code>ollama pull nomic-embed-text-v2-moe</code></div>
+                  <div><strong>3. Collega questo telefono</strong><p>Avvia Ollama sul PC in modo che accetti connessioni dalla rete Wi-Fi locale. Poi inserisci qui l'indirizzo IP del computer.</p></div>
+                  <label>URL Ollama<input value={ollamaEndpoint} onChange={e=>setOllamaEndpoint(e.target.value)} placeholder="http://192.168.1.20:11434"/></label>
+                  <button className="outline-btn" onClick={()=>void saveAndroidOllamaEndpoint()}><Check size={15}/> Salva e verifica connessione</button>
+                  <small>Telefono e PC devono essere sulla stessa rete. Usa questa modalità solo su una rete fidata e non esporre la porta 11434 su Internet.</small>
+                </div>
                 <div className="terminal-command"><code>curl -fsSL https://ollama.com/install.sh | sh</code><button className="icon-btn" onClick={()=>void window.sofia.copy("curl -fsSL https://ollama.com/install.sh | sh")} title="Copia comando"><Copy size={15}/></button></div>
                 {pullStatus && <div className="pull-progress"><div className="pull-label"><span>{pullStatus}</span><strong>{pullPercent}%</strong></div><div className="progress-track"><div style={{width:`${pullPercent}%`}}/></div></div>}
                 <div className="installed-models"><strong>Modelli rilevati</strong>{installedModels.length ? installedModels.map(m=><span key={m.name}>{m.name}<small>{formatSize(m.size)}</small></span>) : <p>{ollamaOnline?"Nessun modello ancora installato.":"Avvia Ollama per vedere i modelli disponibili."}</p>}</div>
                 <div className="security-note"><HardDrive size={15}/><span>I progetti sono salvati in IndexedDB nel profilo locale dell’applicazione. {runtime?.platform === "android" ? "Le richieste AI passano all’indirizzo Ollama configurato, sulla rete locale." : "Le richieste ai modelli passano solo attraverso il servizio Ollama su 127.0.0.1."}</span></div><div className="reindex-row"><div><strong>Ricostruisci l’indice semantico</strong><small>Rigenera gli embedding di note, capitoli, personaggi e luoghi dopo aver installato il modello di ricerca.</small></div><button className="outline-btn" onClick={()=>void rebuildSemanticIndex()} disabled={!ollamaOnline || !embeddingInstalled || busy==="index-rebuild"}>{busy==="index-rebuild"?<LoaderCircle className="spin" size={15}/>:<RefreshCw size={15}/>} Aggiorna indice</button></div>
               </div>
 
-              <div className="panel backup-panel">
+              {project && <div className="panel backup-panel">
                 <div><span className="eyebrow">PORTABILITÀ</span><h3>Backup del tuo lavoro</h3><p>Esporta o importa l'intero progetto, comprese schede, capitoli, note e indice semantico.</p></div>
                 <div className="backup-actions"><button className="outline-btn" onClick={()=>void exportCurrentProject()}><Download size={15}/> Esporta progetto JSON</button><label className="outline-btn upload-label"><Upload size={15}/> Importa progetto<input type="file" accept=".json,application/json" onChange={e=>void importProjectFile(e.target.files?.[0])}/></label><button className="text-btn danger-text" onClick={()=>void deleteCurrentProject()}><Trash2 size={14}/> Elimina progetto</button></div>
-              </div>
+              </div>}
             </div>
           )}
         </div>

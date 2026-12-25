@@ -150,7 +150,7 @@ function App() {
       if (parsed.username || parsed.password) {
         throw new Error("Non inserire credenziali nell'indirizzo del server.");
       }
-      const cleaned = parsed.origin.replace(/\\/$/, "") + parsed.pathname.replace(/\\/$/, "");
+      const cleaned = parsed.origin.replace(/\/$/, "") + parsed.pathname.replace(/\/$/, "");
       localStorage.setItem("sofia-ollama-base-url", cleaned);
       setOllamaEndpoint(cleaned);
       const connected = await refreshModels();

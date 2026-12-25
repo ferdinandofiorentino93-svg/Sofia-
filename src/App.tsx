@@ -756,61 +756,120 @@ function App() {
             </div>
           ) : (
             <div className="content-wrap">
-              <PageIntro eyebrow="PREFERENZE E MODELLI" title="La tua intelligenza artificiale, a casa tua." description={runtime?.platform === "android" ? "L'APK non contiene Ollama. Puoi collegarla a un server Ollama installato sul PC: i modelli vengono scaricati ed eseguiti sul computer, non dentro l'app." : "Sofia usa Ollama come motore locale. I testi non vengono inviati a servizi esterni: installi i modelli una volta e li usi sul tuo computer."}/>
-              <div className="settings-grid">
-                <div className="panel settings-panel">
-                  {runtime?.platform === "android" ? (
-                    <>
-                      <div className="settings-heading"><div className="settings-icon"><Cpu size={18}/></div><div><span className="eyebrow">DISPOSITIVO CLIENT</span><h3>Android collegato al PC</h3></div></div>
-                      <div className="hardware-row"><span>Dispositivo</span><strong>Telefono Android</strong></div>
-                      <p className="small-muted">La RAM del telefono non determina quali modelli può eseguire Ollama: il motore AI gira sul computer collegato. Scegli il modello in base alla RAM e alla GPU del PC.</p>
-                      <div className="recommendation"><div className="recommendation-head"><Sparkles size={15}/> PUNTO DI PARTENZA PRUDENTE</div><strong>qwen3:4b</strong><p>Modello compatto per iniziare. Su un PC più potente puoi selezionare Qwen 3 8B o 14B dal menu del modello di scrittura.</p><button className="outline-btn" onClick={()=>setWriterModel("qwen3:4b")}>Seleziona Qwen 3 · 4B</button></div>
-                    </>
-                  ) : (
-                    <>
+              <PageIntro
+                eyebrow="PREFERENZE E MODELLI"
+                title="La tua intelligenza artificiale, a casa tua."
+                description={runtime?.platform === "android"
+                  ? "Il modello linguistico viene scaricato nella memoria privata del telefono ed eseguito direttamente qui. Dopo il primo download, Sofia può scrivere anche senza connessione."
+                  : "Sofia usa Ollama come motore locale. I testi non vengono inviati a servizi esterni: installi i modelli una volta e li usi sul tuo computer."}
+              />
+
+              {runtime?.platform === "android" ? (
+                <>
+                  <div className="settings-grid">
+                    <div className="panel settings-panel">
+                      <div className="settings-heading">
+                        <div className="settings-icon"><Cpu size={18}/></div>
+                        <div><span className="eyebrow">TELEFONO RILEVATO</span><h3>Risorse del dispositivo</h3></div>
+                      </div>
+                      <div className="hardware-row"><span>Dispositivo</span><strong>{runtime.deviceModel || "Android"}</strong></div>
+                      <div className="hardware-row"><span>Architettura</span><strong>{runtime.arch || "—"}</strong></div>
+                      <div className="hardware-row"><span>RAM totale</span><strong>{memoryGiB.toFixed(1)} GB</strong></div>
+                      <div className="hardware-row"><span>RAM disponibile</span><strong>{runtime.freeMemory ? formatSize(runtime.freeMemory) : "—"}</strong></div>
+                      <div className="hardware-row"><span>Spazio libero</span><strong>{runtime.freeStorage ? formatSize(runtime.freeStorage) : "—"}</strong></div>
+                      <div className="recommendation">
+                        <div className="recommendation-head"><Sparkles size={15}/> MODELLO CONSIGLIATO PER QUESTO TELEFONO</div>
+                        <strong>{androidRecommended.name}</strong>
+                        <p>{androidRecommended.description}</p>
+                        {androidModelId !== androidRecommended.id && <button className="outline-btn" onClick={() => setAndroidModelId(androidRecommended.id)}>Usa il modello consigliato</button>}
+                      </div>
+                    </div>
+
+                    <div className="panel settings-panel">
+                      <div className="settings-heading">
+                        <div className="settings-icon violet"><BrainCircuit size={18}/></div>
+                        <div><span className="eyebrow">AI INTERAMENTE LOCALE</span><h3>Modello linguistico</h3></div>
+                      </div>
+                      <label>Modello da installare
+                        <select value={activeAndroidModelId} onChange={e => setAndroidModelId(e.target.value)}>
+                          {ON_DEVICE_MODELS.map(model => <option key={model.id} value={model.id}>{model.name} · {model.sizeLabel}</option>)}
+                        </select>
+                      </label>
+                      <div className="model-reason">
+                        <span className={androidModelInstalled ? "status-dot online" : "status-dot"}/>
+                        <span>{androidModelInstalled ? (androidModelLoaded ? "Modello caricato e pronto" : "Modello scaricato sul telefono") : "Modello non ancora installato"}</span>
+                      </div>
+                      <p className="small-muted">{selectedAndroidModel.description} Dimensione download: {selectedAndroidModel.sizeLabel}. Il file viene salvato nella memoria privata di Sofia, non dentro l'APK.</p>
+                      {!androidModelInstalled && (
+                        <button className="primary-btn full-btn" onClick={() => void downloadModel(activeAndroidModelId)} disabled={busy.startsWith("pull:") || !canDownloadOnDeviceModel(selectedAndroidModel, runtime.freeStorage ?? 0)}>
+                          {busy === "pull:" + activeAndroidModelId ? <LoaderCircle className="spin" size={16}/> : <Download size={16}/>}
+                          Scarica modello sul telefono
+                        </button>
+                      )}
+                      {androidModelInstalled && !androidModelLoaded && (
+                        <button className="primary-btn full-btn" onClick={() => void loadAndroidModel(activeAndroidModelId)} disabled={busy.startsWith("load:")}>
+                          {busy === "load:" + activeAndroidModelId ? <LoaderCircle className="spin" size={16}/> : <BrainCircuit size={16}/>}
+                          Carica modello nella memoria
+                        </button>
+                      )}
+                      {androidModelLoaded && <div className="model-reason"><span className="status-dot online"/><span>Pronto per generare testi offline</span></div>}
+                      {pullStatus && (
+                        <div className="pull-progress">
+                          <div className="pull-label"><span>{pullStatus}</span><strong>{pullPercent}%</strong></div>
+                          <div className="progress-track"><div style={{width: pullPercent + "%"}}/></div>
+                        </div>
+                      )}
+                      <p className="small-muted">Il primo download richiede una connessione Internet e può essere voluminoso. Una volta verificato e installato, il modello resta sul telefono e non serve un PC o un servizio esterno.</p>
+                    </div>
+                  </div>
+                  <div className="panel ollama-panel">
+                    <div className="security-note"><HardDrive size={15}/><span>Modelli, cache e progetti restano nella memoria privata di questa app. La generazione viene eseguita sul dispositivo; Internet serve soltanto per scaricare il file del modello la prima volta.</span></div>
+                    <div className="reindex-row">
+                      <div><strong>Ricerca nella memoria narrativa</strong><small>Su Android la ricerca usa l'indice locale testuale; il modello linguistico viene usato per scrivere, sviluppare personaggi e capitoli.</small></div>
+                      <span className="badge-neutral">Offline</span>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="settings-grid">
+                    <div className="panel settings-panel">
                       <div className="settings-heading"><div className="settings-icon"><Cpu size={18}/></div><div><span className="eyebrow">SISTEMA RILEVATO</span><h3>Risorse del dispositivo</h3></div></div>
                       <div className="hardware-row"><span>Sistema operativo</span><strong>{runtime?.platform === "linux" ? "Linux" : runtime?.platform || "Rilevamento…" } · {runtime?.arch || "—"}</strong></div>
-                      <div className="hardware-row"><span>Memoria RAM</span><strong>{runtime ? `${memoryGiB.toFixed(1)} GB` : "—"}</strong></div>
+                      <div className="hardware-row"><span>Memoria RAM</span><strong>{runtime ? memoryGiB.toFixed(1) + " GB" : "—"}</strong></div>
                       <div className="hardware-row"><span>Processori logici</span><strong>{runtime?.cpuCount ?? "—"}</strong></div>
                       <div className="hardware-row"><span>Processore</span><strong className="hardware-cpu">{runtime?.cpuModel || "—"}</strong></div>
-                      <div className="recommendation"><div className="recommendation-head"><Sparkles size={15}/> MODELLO CONSIGLIATO</div><strong>{recommended.model}</strong><p>{recommended.reason}</p><button className="outline-btn" onClick={()=>setWriterModel(recommended.model)}>Usa questo modello</button></div>
-                    </>
-                  )}
-                </div>
-                <div className="panel settings-panel">
-                  <div className="settings-heading"><div className="settings-icon violet"><BrainCircuit size={18}/></div><div><span className="eyebrow">MOTORE DI SCRITTURA</span><h3>Modello generativo</h3></div></div>
-                  <label>Modello attivo<select value={writerModel} onChange={e=>setWriterModel(e.target.value)}><option value="qwen3:4b">Qwen 3 · 4B (compatto)</option><option value="qwen3:8b">Qwen 3 · 8B (bilanciato)</option><option value="qwen3:14b">Qwen 3 · 14B (qualità superiore)</option></select></label>
-                  <div className="model-reason"><span className={writerInstalled?"status-dot online":"status-dot"}/><span>{writerInstalled ? "Modello installato e disponibile" : "Modello non ancora installato"}</span></div>
-                  {!writerInstalled && <button className="primary-btn full-btn" onClick={()=>void downloadModel(writerModel)} disabled={busy.startsWith("pull:")}>{busy===`pull:${writerModel}`?<LoaderCircle className="spin" size={16}/>:<Download size={16}/>} {runtime?.platform === "android" ? `Scarica sul PC: ${writerModel}` : `Scarica ${writerModel}`}</button>}
-                  <div className="settings-divider"/>
-                  <div className="settings-heading small"><div className="settings-icon green"><Layers3 size={17}/></div><div><span className="eyebrow">RICERCA SEMANTICA</span><h3>Modello embedding</h3></div></div>
-                  <label>Modello per la memoria<select value={embeddingModel} onChange={e=>setEmbeddingModel(e.target.value)}><option value="nomic-embed-text-v2-moe">Nomic Embed v2 MoE · multilingue</option><option value="nomic-embed-text">Nomic Embed Text · leggero</option></select></label>
-                  <div className="model-reason"><span className={embeddingInstalled?"status-dot online":"status-dot"}/><span>{embeddingInstalled ? "Modello di ricerca installato" : "Necessario per la ricerca semantica completa"}</span></div>
-                  {!embeddingInstalled && <button className="outline-btn full-btn" onClick={()=>void downloadModel(embeddingModel)} disabled={busy.startsWith("pull:")}><Download size={15}/> {runtime?.platform === "android" ? "Scarica sul PC il modello embedding" : "Scarica modello embedding"}</button>}
-                  <p className="small-muted">Nomic Embed v2 supporta numerose lingue, compreso l'italiano, e serve esclusivamente a trovare contenuti simili per significato.</p>
-                </div>
-              </div>
+                      <div className="recommendation"><div className="recommendation-head"><Sparkles size={15}/> MODELLO CONSIGLIATO</div><strong>{recommended.model}</strong><p>{recommended.reason}</p><button className="outline-btn" onClick={() => setWriterModel(recommended.model)}>Usa questo modello</button></div>
+                    </div>
+                    <div className="panel settings-panel">
+                      <div className="settings-heading"><div className="settings-icon violet"><BrainCircuit size={18}/></div><div><span className="eyebrow">MOTORE DI SCRITTURA</span><h3>Modello generativo</h3></div></div>
+                      <label>Modello attivo<select value={writerModel} onChange={e => setWriterModel(e.target.value)}><option value="qwen3:4b">Qwen 3 · 4B (compatto)</option><option value="qwen3:8b">Qwen 3 · 8B (bilanciato)</option><option value="qwen3:14b">Qwen 3 · 14B (qualità superiore)</option></select></label>
+                      <div className="model-reason"><span className={writerInstalled ? "status-dot online" : "status-dot"}/><span>{writerInstalled ? "Modello installato e disponibile" : "Modello non ancora installato"}</span></div>
+                      {!writerInstalled && <button className="primary-btn full-btn" onClick={() => void downloadModel(writerModel)} disabled={busy.startsWith("pull:")}>{busy === "pull:" + writerModel ? <LoaderCircle className="spin" size={16}/> : <Download size={16}/>} Scarica {writerModel}</button>}
+                      <div className="settings-divider"/>
+                      <div className="settings-heading small"><div className="settings-icon green"><Layers3 size={17}/></div><div><span className="eyebrow">RICERCA SEMANTICA</span><h3>Modello embedding</h3></div></div>
+                      <label>Modello per la memoria<select value={embeddingModel} onChange={e => setEmbeddingModel(e.target.value)}><option value="nomic-embed-text-v2-moe">Nomic Embed v2 MoE · multilingue</option><option value="nomic-embed-text">Nomic Embed Text · leggero</option></select></label>
+                      <div className="model-reason"><span className={embeddingInstalled ? "status-dot online" : "status-dot"}/><span>{embeddingInstalled ? "Modello di ricerca installato" : "Necessario per la ricerca semantica completa"}</span></div>
+                      {!embeddingInstalled && <button className="outline-btn full-btn" onClick={() => void downloadModel(embeddingModel)} disabled={busy.startsWith("pull:")}><Download size={15}/> Scarica modello embedding</button>}
+                      <p className="small-muted">Nomic Embed v2 supporta numerose lingue, compreso l'italiano, e serve esclusivamente a trovare contenuti simili per significato.</p>
+                    </div>
+                  </div>
 
-              <div className="panel ollama-panel">
-                <div className="ollama-brand"><div className="ollama-mark">O</div><div><span className="eyebrow">MOTORE LOCALE</span><h3>Ollama</h3><p>{runtime?.platform === "android" ? "Ollama non è incluso nell'APK: il PC esegue il motore e conserva i modelli. Sofia invia al PC la richiesta di download." : "Gestisce i modelli direttamente sul tuo Linux."}</p></div><span className={`connection-pill ${ollamaOnline?"connected":""}`}><span className="status-dot"/>{ollamaOnline?"Connesso":"Non rilevato"}</span></div>
-                <div className="ollama-actions"><button className="primary-btn" onClick={()=>void window.sofia.openExternal(OLLAMA_DOWNLOAD)}><Download size={16}/> {runtime?.platform === "android" ? "Scarica Ollama sul PC Linux" : "Scarica Ollama per Linux"} <ArrowUpRight size={14}/></button><button className="outline-btn" onClick={()=>void refreshModels()}><RefreshCw size={15}/> Verifica connessione</button></div>{runtime?.platform === "android" && <div id="android-ollama-setup" className="mobile-server-config">
-                  <div><strong>1. Installa Ollama sul computer</strong><p>L'app ufficiale di Ollama va installata sul PC che esegue i modelli, non dentro Sofia Android. Apri il download ufficiale per Linux, poi installa e avvia Ollama sul computer.</p></div>
-                  <button className="primary-btn" onClick={()=>void window.sofia.openExternal(OLLAMA_DOWNLOAD)}><Download size={15}/> Download ufficiale Ollama per Linux <ArrowUpRight size={14}/></button>
-                  <div><strong>2. Scarica i modelli sul PC</strong><p>Una volta collegato il PC, puoi scaricare i modelli da qui direttamente usando i pulsanti «Scarica sul PC» nella scheda del modello. In alternativa, dal terminale:</p><code>ollama pull qwen3:4b</code><code>ollama pull nomic-embed-text-v2-moe</code></div>
-                  <div><strong>3. Abilita la connessione dalla rete locale</strong><p>Per una prova manuale, se Ollama non è già in esecuzione, avvialo sul PC con questo comando:</p><code>OLLAMA_HOST=0.0.0.0:11434 ollama serve</code><p>Per visualizzare l'indirizzo IP del PC, apri un altro terminale ed esegui:</p><code>hostname -I</code><p>Usa l'indirizzo locale mostrato, seguito da <strong>:11434</strong>, nel campo qui sotto.</p></div>
-                  <label>URL Ollama<input value={ollamaEndpoint} onChange={e=>setOllamaEndpoint(e.target.value)} placeholder="http://192.168.1.20:11434"/></label>
-                  <button className="outline-btn" onClick={()=>void saveAndroidOllamaEndpoint()}><Check size={15}/> Salva e verifica connessione</button>
-                  <small>Telefono e PC devono essere sulla stessa rete. Usa questa modalità solo su una rete fidata e non esporre la porta 11434 su Internet.</small>
-                </div>}
-                <div className="terminal-command"><code>curl -fsSL https://ollama.com/install.sh | sh</code><button className="icon-btn" onClick={()=>void window.sofia.copy("curl -fsSL https://ollama.com/install.sh | sh")} title="Copia comando"><Copy size={15}/></button></div>
-                {pullStatus && <div className="pull-progress"><div className="pull-label"><span>{pullStatus}</span><strong>{runtime?.platform === "android" && busy.startsWith("pull:") ? "Sul PC" : pullPercent + "%"}</strong></div><div className={runtime?.platform === "android" && busy.startsWith("pull:") ? "progress-track progress-indeterminate" : "progress-track"}><div style={{width:pullPercent + "%"}}/></div></div>}
-                <div className="installed-models"><strong>Modelli rilevati</strong>{installedModels.length ? installedModels.map(m=><span key={m.name}>{m.name}<small>{formatSize(m.size)}</small></span>) : <p>{ollamaOnline?"Nessun modello ancora installato.":"Avvia Ollama per vedere i modelli disponibili."}</p>}</div>
-                <div className="security-note"><HardDrive size={15}/><span>I progetti sono salvati in IndexedDB nel profilo locale dell’applicazione. {runtime?.platform === "android" ? "Le richieste AI passano all’indirizzo Ollama configurato, sulla rete locale." : "Le richieste ai modelli passano solo attraverso il servizio Ollama su 127.0.0.1."}</span></div><div className="reindex-row"><div><strong>Ricostruisci l’indice semantico</strong><small>Rigenera gli embedding di note, capitoli, personaggi e luoghi dopo aver installato il modello di ricerca.</small></div><button className="outline-btn" onClick={()=>void rebuildSemanticIndex()} disabled={!ollamaOnline || !embeddingInstalled || busy==="index-rebuild"}>{busy==="index-rebuild"?<LoaderCircle className="spin" size={15}/>:<RefreshCw size={15}/>} Aggiorna indice</button></div>
-              </div>
+                  <div className="panel ollama-panel">
+                    <div className="ollama-brand"><div className="ollama-mark">O</div><div><span className="eyebrow">MOTORE LOCALE</span><h3>Ollama</h3><p>Gestisce i modelli direttamente sul tuo Linux.</p></div><span className={"connection-pill " + (ollamaOnline ? "connected" : "")}><span className="status-dot"/>{ollamaOnline ? "Connesso" : "Non rilevato"}</span></div>
+                    <div className="ollama-actions"><button className="primary-btn" onClick={() => void window.sofia.openExternal(OLLAMA_DOWNLOAD)}><Download size={16}/> Scarica Ollama per Linux <ArrowUpRight size={14}/></button><button className="outline-btn" onClick={() => void refreshModels("desktop")}><RefreshCw size={15}/> Verifica connessione</button></div>
+                    <div className="terminal-command"><code>curl -fsSL https://ollama.com/install.sh | sh</code><button className="icon-btn" onClick={() => void window.sofia.copy("curl -fsSL https://ollama.com/install.sh | sh")} title="Copia comando"><Copy size={15}/></button></div>
+                    {pullStatus && <div className="pull-progress"><div className="pull-label"><span>{pullStatus}</span><strong>{pullPercent}%</strong></div><div className="progress-track"><div style={{width: pullPercent + "%"}}/></div></div>}
+                    <div className="installed-models"><strong>Modelli rilevati</strong>{installedModels.length ? installedModels.map(m => <span key={m.name}>{m.name}<small>{formatSize(m.size)}</small></span>) : <p>{ollamaOnline ? "Nessun modello ancora installato." : "Avvia Ollama per vedere i modelli disponibili."}</p>}</div>
+                    <div className="security-note"><HardDrive size={15}/><span>I progetti sono salvati in IndexedDB nel profilo locale dell'applicazione. Le richieste ai modelli passano solo attraverso il servizio Ollama su 127.0.0.1.</span></div>
+                    <div className="reindex-row"><div><strong>Ricostruisci l'indice semantico</strong><small>Rigenera gli embedding di note, capitoli, personaggi e luoghi dopo aver installato il modello di ricerca.</small></div><button className="outline-btn" onClick={() => void rebuildSemanticIndex()} disabled={!ollamaOnline || !embeddingInstalled || busy === "index-rebuild"}>{busy === "index-rebuild" ? <LoaderCircle className="spin" size={15}/> : <RefreshCw size={15}/>} Aggiorna indice</button></div>
+                  </div>
+                </>
+              )}
 
               {project && <div className="panel backup-panel">
                 <div><span className="eyebrow">PORTABILITÀ</span><h3>Backup del tuo lavoro</h3><p>Esporta o importa l'intero progetto, comprese schede, capitoli, note e indice semantico.</p></div>
-                <div className="backup-actions"><button className="outline-btn" onClick={()=>void exportCurrentProject()}><Download size={15}/> Esporta progetto JSON</button><label className="outline-btn upload-label"><Upload size={15}/> Importa progetto<input type="file" accept=".json,application/json" onChange={e=>void importProjectFile(e.target.files?.[0])}/></label><button className="text-btn danger-text" onClick={()=>void deleteCurrentProject()}><Trash2 size={14}/> Elimina progetto</button></div>
+                <div className="backup-actions"><button className="outline-btn" onClick={() => void exportCurrentProject()}><Download size={15}/> Esporta progetto JSON</button><label className="outline-btn upload-label"><Upload size={15}/> Importa progetto<input type="file" accept=".json,application/json" onChange={e => void importProjectFile(e.target.files?.[0])}/></label><button className="text-btn danger-text" onClick={() => void deleteCurrentProject()}><Trash2 size={14}/> Elimina progetto</button></div>
               </div>}
             </div>
           )}

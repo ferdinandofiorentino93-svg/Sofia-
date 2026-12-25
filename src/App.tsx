@@ -61,6 +61,7 @@ function App() {
   const [runtime, setRuntime] = useState<RuntimeInfo | null>(null);
   const [installedModels, setInstalledModels] = useState<{name:string;size:number}[]>([]);
   const [ollamaOnline, setOllamaOnline] = useState(false);
+  const [ollamaEndpoint, setOllamaEndpoint] = useState(localStorage.getItem("sofia-ollama-base-url") || "http://127.0.0.1:11434");
   const [writerModel, setWriterModel] = useState(localStorage.getItem("sofia-writer-model") || "qwen3:4b");
   const [embeddingModel, setEmbeddingModel] = useState(localStorage.getItem("sofia-embedding-model") || EMBEDDING_MODEL);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -126,15 +127,37 @@ function App() {
     }
   }
 
-  async function refreshModels() {
+  async function refreshModels(): Promise<boolean> {
     try {
       const models = await window.sofia.ollamaStatus();
       setInstalledModels(models);
       setOllamaOnline(true);
       setError("");
+      return true;
     } catch {
       setInstalledModels([]);
       setOllamaOnline(false);
+      return false;
+    }
+  }
+
+  async function saveAndroidOllamaEndpoint() {
+    try {
+      const parsed = new URL(ollamaEndpoint.trim());
+      if (!["http:", "https:"].includes(parsed.protocol)) {
+        throw new Error("L'indirizzo deve iniziare con http:// oppure https://.");
+      }
+      if (parsed.username || parsed.password) {
+        throw new Error("Non inserire credenziali nell'indirizzo del server.");
+      }
+      const cleaned = parsed.origin.replace(/\\/$/, "") + parsed.pathname.replace(/\\/$/, "");
+      localStorage.setItem("sofia-ollama-base-url", cleaned);
+      setOllamaEndpoint(cleaned);
+      const connected = await refreshModels();
+      if (connected) notify("Server Ollama collegato. Modelli rilevati.");
+      else setError("Server non raggiungibile. Controlla indirizzo, Wi-Fi e configurazione di Ollama sul PC.");
+    } catch (e) {
+      report(e);
     }
   }
 
@@ -625,12 +648,12 @@ function App() {
               </div>
 
               <div className="panel ollama-panel">
-                <div className="ollama-brand"><div className="ollama-mark">O</div><div><span className="eyebrow">MOTORE LOCALE</span><h3>Ollama</h3><p>Gestisce i modelli direttamente sul tuo Linux.</p></div><span className={`connection-pill ${ollamaOnline?"connected":""}`}><span className="status-dot"/>{ollamaOnline?"Connesso":"Non rilevato"}</span></div>
-                <div className="ollama-actions"><button className="primary-btn" onClick={()=>void window.sofia.openExternal(OLLAMA_DOWNLOAD)}><Download size={16}/> Scarica Ollama per Linux <ArrowUpRight size={14}/></button><button className="outline-btn" onClick={()=>void refreshModels()}><RefreshCw size={15}/> Verifica connessione</button></div>
+                <div className="ollama-brand"><div className="ollama-mark">O</div><div><span className="eyebrow">MOTORE LOCALE</span><h3>Ollama</h3><p>{runtime?.platform === "android" ? "Collega Sofia a Ollama sul dispositivo o su un computer nella stessa rete." : "Gestisce i modelli direttamente sul tuo Linux."}</p></div><span className={`connection-pill ${ollamaOnline?"connected":""}`}><span className="status-dot"/>{ollamaOnline?"Connesso":"Non rilevato"}</span></div>
+                <div className="ollama-actions"><button className="primary-btn" onClick={()=>void window.sofia.openExternal(OLLAMA_DOWNLOAD)}><Download size={16}/> {runtime?.platform === "android" ? "Scarica Ollama sul PC Linux" : "Scarica Ollama per Linux"} <ArrowUpRight size={14}/></button><button className="outline-btn" onClick={()=>void refreshModels()}><RefreshCw size={15}/> Verifica connessione</button></div>{runtime?.platform === "android" && <div className="mobile-server-config"><div><strong>Indirizzo del server Ollama</strong><p>L’APK non include un motore AI Android. Puoi usare Ollama sul PC Linux collegato allo stesso Wi-Fi e inserire qui il suo indirizzo locale.</p></div><label>URL Ollama<input value={ollamaEndpoint} onChange={e=>setOllamaEndpoint(e.target.value)} placeholder="http://192.168.1.20:11434"/></label><button className="outline-btn" onClick={()=>void saveAndroidOllamaEndpoint()}><Check size={15}/> Salva e verifica</button><small>Sul PC, Ollama deve accettare connessioni dalla rete locale. Usa questa modalità solo su una rete fidata e non esporre la porta 11434 su Internet.</small></div>}
                 <div className="terminal-command"><code>curl -fsSL https://ollama.com/install.sh | sh</code><button className="icon-btn" onClick={()=>void window.sofia.copy("curl -fsSL https://ollama.com/install.sh | sh")} title="Copia comando"><Copy size={15}/></button></div>
                 {pullStatus && <div className="pull-progress"><div className="pull-label"><span>{pullStatus}</span><strong>{pullPercent}%</strong></div><div className="progress-track"><div style={{width:`${pullPercent}%`}}/></div></div>}
                 <div className="installed-models"><strong>Modelli rilevati</strong>{installedModels.length ? installedModels.map(m=><span key={m.name}>{m.name}<small>{formatSize(m.size)}</small></span>) : <p>{ollamaOnline?"Nessun modello ancora installato.":"Avvia Ollama per vedere i modelli disponibili."}</p>}</div>
-                <div className="security-note"><HardDrive size={15}/><span>I progetti sono salvati in IndexedDB nel profilo locale dell'applicazione. Le richieste ai modelli passano solo attraverso il servizio Ollama su 127.0.0.1.</span></div><div className="reindex-row"><div><strong>Ricostruisci l’indice semantico</strong><small>Rigenera gli embedding di note, capitoli, personaggi e luoghi dopo aver installato il modello di ricerca.</small></div><button className="outline-btn" onClick={()=>void rebuildSemanticIndex()} disabled={!ollamaOnline || !embeddingInstalled || busy==="index-rebuild"}>{busy==="index-rebuild"?<LoaderCircle className="spin" size={15}/>:<RefreshCw size={15}/>} Aggiorna indice</button></div>
+                <div className="security-note"><HardDrive size={15}/><span>I progetti sono salvati in IndexedDB nel profilo locale dell’applicazione. {runtime?.platform === "android" ? "Le richieste AI passano all’indirizzo Ollama configurato, sulla rete locale." : "Le richieste ai modelli passano solo attraverso il servizio Ollama su 127.0.0.1."}</span></div><div className="reindex-row"><div><strong>Ricostruisci l’indice semantico</strong><small>Rigenera gli embedding di note, capitoli, personaggi e luoghi dopo aver installato il modello di ricerca.</small></div><button className="outline-btn" onClick={()=>void rebuildSemanticIndex()} disabled={!ollamaOnline || !embeddingInstalled || busy==="index-rebuild"}>{busy==="index-rebuild"?<LoaderCircle className="spin" size={15}/>:<RefreshCw size={15}/>} Aggiorna indice</button></div>
               </div>
 
               <div className="panel backup-panel">

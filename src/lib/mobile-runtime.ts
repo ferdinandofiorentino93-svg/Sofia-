@@ -1,8 +1,7 @@
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Capacitor, CapacitorHttp, registerPlugin } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
 import { Clipboard } from "@capacitor/clipboard";
 
-const DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434";
 const GIB = 1024 ** 3;
 
 interface LocalNetworkPermissionPlugin {
@@ -11,13 +10,19 @@ interface LocalNetworkPermissionPlugin {
 const LocalNetworkPermission = registerPlugin<LocalNetworkPermissionPlugin>("LocalNetworkPermission");
 
 function ollamaBaseUrl(): string {
-  const configured = localStorage.getItem("sofia-ollama-base-url") || DEFAULT_OLLAMA_URL;
-  const parsed = new URL(configured.trim());
+  const configured = localStorage.getItem("sofia-ollama-base-url")?.trim();
+  if (!configured) {
+    throw new Error("Configura prima l'indirizzo IP del PC che esegue Ollama, ad esempio http://192.168.1.20:11434.");
+  }
+  const parsed = new URL(configured);
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error("L'indirizzo Ollama deve iniziare con http:// oppure https://.");
   }
   if (parsed.username || parsed.password) {
     throw new Error("Non inserire credenziali nell'indirizzo del server Ollama.");
+  }
+  if (["localhost", "127.0.0.1", "::1"].includes(parsed.hostname)) {
+    throw new Error("Su Android 127.0.0.1 è il telefono. Inserisci l'indirizzo IP del PC che ospita Ollama.");
   }
   return parsed.origin.replace(/\/$/, "") + parsed.pathname.replace(/\/$/, "");
 }
@@ -32,21 +37,39 @@ async function ollamaRequest(path: string, payload?: Record<string, unknown>): P
       throw new Error("Permesso di rete locale non concesso. Abilitalo per collegarti al PC.");
     }
   }
-  let response: Response;
+
+  const method = payload === undefined ? "GET" : "POST";
   try {
-    response = await fetch(base + path, {
-      method: payload === undefined ? "GET" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: payload === undefined ? undefined : JSON.stringify(payload)
+    // Use Capacitor's native HTTP stack on Android: it bypasses WebView CORS
+    // and sends the model-pull request directly to the configured PC server.
+    const response = await CapacitorHttp.request({
+      url: base + path,
+      method,
+      headers: payload === undefined ? {} : { "Content-Type": "application/json" },
+      data: payload,
+      connectTimeout: 15000,
+      // Model downloads can take several minutes on a normal Wi-Fi connection.
+      readTimeout: path === "/api/pull" ? 60 * 60 * 1000 : 60000,
+      responseType: "json"
     });
-  } catch {
-    throw new Error("Impossibile raggiungere Ollama. Verifica indirizzo, rete Wi-Fi e che il servizio sia avviato.");
+    if (response.status < 200 || response.status >= 300) {
+      const body = typeof response.data === "string" ? response.data : JSON.stringify(response.data ?? {});
+      throw new Error("Ollama ha risposto con " + response.status + ": " + body.slice(0, 400));
+    }
+    if (typeof response.data === "string") {
+      try { return JSON.parse(response.data); }
+      catch { throw new Error("Ollama ha restituito una risposta non valida."); }
+    }
+    return response.data;
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("Ollama ha risposto")) throw error;
+    if (error instanceof Error && error.message.startsWith("Ollama ha restituito")) throw error;
+    if (error instanceof Error && error.message.startsWith("Permesso di rete")) throw error;
+    throw new Error(
+      "Connessione al PC non riuscita. Controlla che telefono e computer siano sulla stessa Wi-Fi, che Ollama sia avviato e che l'indirizzo IP sia corretto." +
+      (error instanceof Error && error.message ? " Dettaglio: " + error.message : "")
+    );
   }
-  if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    throw new Error("Ollama ha risposto con " + response.status + ": " + body.slice(0, 400));
-  }
-  return response.json();
 }
 
 /**

@@ -68,7 +68,7 @@ async function ollamaRequest(endpoint, payload) {
       method: payload === undefined ? "GET" : "POST",
       headers: { "Content-Type": "application/json" },
       body: payload === undefined ? undefined : JSON.stringify(payload),
-      signal: AbortSignal.timeout(120000)
+      signal: AbortSignal.timeout(600000)
     });
   } catch (error) {
     throw new Error("Ollama non è raggiungibile su 127.0.0.1:11434. Avvia Ollama e riprova.");

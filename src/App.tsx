@@ -529,7 +529,7 @@ function App() {
                 <div className="hero-copy">
                   <div className="eyebrow"><span className="eyebrow-line"/> IL TUO SPAZIO DI SCRITTURA</div>
                   <h1>Le storie prendono<br/><i>forma qui.</i></h1>
-                  <p>{project.logline || "Dai forma alle tue intuizioni. Sofia tiene insieme idee, personaggi e continuità narrativa mentre tu decidi dove portare la storia."}</p>
+                  <p>{project!.logline || "Dai forma alle tue intuizioni. Sofia tiene insieme idee, personaggi e continuità narrativa mentre tu decidi dove portare la storia."}</p>
                   <button className="primary-btn" onClick={() => setSection("ideas")}><Plus size={16}/> Aggiungi un'intuizione</button>
                 </div>
                 <div className="hero-art">
@@ -561,7 +561,7 @@ function App() {
                   <button className="outline-btn" onClick={() => setSection("settings")}>Configura assistente <ChevronRight size={15}/></button>
                 </div>
               </div>
-              <div className="project-meta"><span><BookOpen size={13}/> {project.genre}</span><span>Creato il {new Date(project.createdAt).toLocaleDateString("it-IT")}</span><button onClick={() => void exportCurrentProject()}><Download size={13}/> Esporta progetto</button></div>
+              <div className="project-meta"><span><BookOpen size={13}/> {project!.genre}</span><span>Creato il {new Date(project!.createdAt).toLocaleDateString("it-IT")}</span><button onClick={() => void exportCurrentProject()}><Download size={13}/> Esporta progetto</button></div>
             </div>
           ) : section === "ideas" ? (
             <div className="content-wrap">
@@ -616,13 +616,13 @@ function App() {
             <div className="content-wrap">
               <PageIntro eyebrow="ATLANTE NARRATIVO" title="Personaggi, non semplici nomi." description="Costruisci caratterizzazione, desideri, contraddizioni e relazioni. Sofia può recuperare le tracce sparse nell'archivio e raccoglierle in una scheda coerente."/>
               <div className="character-ai-bar"><div className="character-ai-icon"><BrainCircuit size={19}/></div><div className="character-ai-copy"><strong>Ricostruisci una scheda dalla memoria</strong><span>Cerca un personaggio negli appunti e nei capitoli, poi lascia che Sofia organizzi le informazioni trovate.</span></div><input value={characterQuery} onChange={e=>setCharacterQuery(e.target.value)} placeholder="Nome o descrizione del personaggio…"/><button className="primary-btn" onClick={()=>void generateCharacterSheet()} disabled={busy==="character-ai" || !characterQuery.trim() || !ollamaOnline}>{busy==="character-ai"?<LoaderCircle className="spin" size={16}/>:<Sparkles size={16}/>} Ricostruisci</button></div>
-              <div className="section-heading compact"><div><span className="eyebrow">ARCHIVIO PERSONAGGI</span><h2>{characters.length} schede definite</h2></div><button className="outline-btn" onClick={()=>setCharacterForm(emptyCharacter(project.id))}><Plus size={15}/> Nuovo personaggio</button></div>
+              <div className="section-heading compact"><div><span className="eyebrow">ARCHIVIO PERSONAGGI</span><h2>{characters.length} schede definite</h2></div><button className="outline-btn" onClick={()=>setCharacterForm(emptyCharacter(project!.id))}><Plus size={15}/> Nuovo personaggio</button></div>
               {characterForm ? <CharacterEditor value={characterForm} setValue={setCharacterForm} onSave={()=>void saveCharacter()} onCancel={()=>setCharacterForm(null)} busy={busy==="character-save"}/> : characters.length ? <div className="character-grid">{characters.map(c=><button className="character-card" key={c.id} onClick={()=>setCharacterForm(c)}><div className="character-monogram">{c.name.slice(0,1).toUpperCase()}</div><div className="character-card-role">{c.role || "PERSONAGGIO"}</div><h3>{c.name}</h3><p>{c.description || "Nessuna descrizione ancora inserita."}</p><div className="character-card-meta"><span>{c.goal ? "Obiettivo definito" : "Da sviluppare"}</span><ChevronRight size={15}/></div></button>)}</div> : <EmptyState icon={<Users size={24}/>} title="L'atlante è tutto da scrivere" text="Aggiungi una scheda o cerca un personaggio tra le tue idee per far emergere ciò che hai già immaginato."/>}
             </div>
           ) : section === "places" ? (
             <div className="content-wrap">
               <PageIntro eyebrow="ATLANTE DELLE AMBIENTAZIONI" title="I luoghi custodiscono le storie." description="Definisci spazi, atmosfera, storia e funzione narrativa. Un luogo può diventare un elemento vivo della trama, non soltanto uno sfondo."/>
-              <div className="section-heading compact"><div><span className="eyebrow">LUOGHI DELLA STORIA</span><h2>{places.length} ambientazioni</h2></div><button className="outline-btn" onClick={()=>setPlaceForm(emptyPlace(project.id))}><Plus size={15}/> Nuovo luogo</button></div>
+              <div className="section-heading compact"><div><span className="eyebrow">LUOGHI DELLA STORIA</span><h2>{places.length} ambientazioni</h2></div><button className="outline-btn" onClick={()=>setPlaceForm(emptyPlace(project!.id))}><Plus size={15}/> Nuovo luogo</button></div>
               {placeForm ? <PlaceEditor value={placeForm} setValue={setPlaceForm} onSave={()=>void savePlace()} onCancel={()=>setPlaceForm(null)} busy={busy==="place-save"}/> : places.length ? <div className="place-grid">{places.map(p=><button className="place-card" key={p.id} onClick={()=>setPlaceForm(p)}><div className="place-card-image"><MapPin size={22}/><span>AMBIENTAZIONE</span></div><div className="place-card-body"><h3>{p.name}</h3><p>{p.description || p.atmosphere || "Un luogo ancora da descrivere."}</p><small>{p.narrativeRole || "Funzione narrativa da definire"}</small></div></button>)}</div> : <EmptyState icon={<MapPin size={24}/>} title="Nessun luogo mappato" text="Aggiungi un'ambientazione per fissare dettagli, storia e atmosfera del tuo mondo narrativo."/>}
             </div>
           ) : section === "search" ? (

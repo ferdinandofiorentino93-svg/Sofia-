@@ -420,3 +420,9 @@ textarea { resize: vertical; line-height: 1.65; }
   .statusbar span:nth-child(2) { display: none; }
   .ollama-actions { flex-direction: column; align-items: stretch; }
 }
+
+.reindex-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 0 0; margin-top:13px; border-top:1px solid #2d2e38; }
+.reindex-row > div { display:flex; flex-direction:column; gap:4px; }
+.reindex-row strong { color:#c9c5ce; font-size:10px; }
+.reindex-row small { max-width:560px; color:#81808b; font-size:9px; line-height:1.5; }
+@media (max-width:680px) { .reindex-row { align-items:stretch; flex-direction:column; } }

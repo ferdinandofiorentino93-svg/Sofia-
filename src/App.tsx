@@ -670,7 +670,7 @@ function App() {
               </div>
 
               <div className="panel ollama-panel">
-                <div className="ollama-brand"><div className="ollama-mark">O</div><div><span className="eyebrow">MOTORE LOCALE</span><h3>Ollama</h3><p>{runtime?.platform === "android" ? "Collega Sofia a Ollama sul dispositivo o su un computer nella stessa rete." : "Gestisce i modelli direttamente sul tuo Linux."}</p></div><span className={`connection-pill ${ollamaOnline?"connected":""}`}><span className="status-dot"/>{ollamaOnline?"Connesso":"Non rilevato"}</span></div>
+                <div className="ollama-brand"><div className="ollama-mark">O</div><div><span className="eyebrow">MOTORE LOCALE</span><h3>Ollama</h3><p>{runtime?.platform === "android" ? "Collega Sofia al server Ollama attivo sul tuo PC, raggiungibile dalla stessa rete Wi-Fi." : "Gestisce i modelli direttamente sul tuo Linux."}</p></div><span className={`connection-pill ${ollamaOnline?"connected":""}`}><span className="status-dot"/>{ollamaOnline?"Connesso":"Non rilevato"}</span></div>
                 <div className="ollama-actions"><button className="primary-btn" onClick={()=>void window.sofia.openExternal(OLLAMA_DOWNLOAD)}><Download size={16}/> {runtime?.platform === "android" ? "Scarica Ollama sul PC Linux" : "Scarica Ollama per Linux"} <ArrowUpRight size={14}/></button><button className="outline-btn" onClick={()=>void refreshModels()}><RefreshCw size={15}/> Verifica connessione</button></div>{runtime?.platform === "android" && <div className="mobile-server-config">
                   <div><strong>1. Installa Ollama sul computer</strong><p>L'app ufficiale di Ollama va installata sul PC che esegue i modelli, non dentro Sofia Android. Apri il download ufficiale per Linux, poi installa e avvia Ollama sul computer.</p></div>
                   <button className="primary-btn" onClick={()=>void window.sofia.openExternal(OLLAMA_DOWNLOAD)}><Download size={15}/> Download ufficiale Ollama per Linux <ArrowUpRight size={14}/></button>
@@ -679,7 +679,7 @@ function App() {
                   <label>URL Ollama<input value={ollamaEndpoint} onChange={e=>setOllamaEndpoint(e.target.value)} placeholder="http://192.168.1.20:11434"/></label>
                   <button className="outline-btn" onClick={()=>void saveAndroidOllamaEndpoint()}><Check size={15}/> Salva e verifica connessione</button>
                   <small>Telefono e PC devono essere sulla stessa rete. Usa questa modalità solo su una rete fidata e non esporre la porta 11434 su Internet.</small>
-                </div>
+                </div>}
                 <div className="terminal-command"><code>curl -fsSL https://ollama.com/install.sh | sh</code><button className="icon-btn" onClick={()=>void window.sofia.copy("curl -fsSL https://ollama.com/install.sh | sh")} title="Copia comando"><Copy size={15}/></button></div>
                 {pullStatus && <div className="pull-progress"><div className="pull-label"><span>{pullStatus}</span><strong>{pullPercent}%</strong></div><div className="progress-track"><div style={{width:`${pullPercent}%`}}/></div></div>}
                 <div className="installed-models"><strong>Modelli rilevati</strong>{installedModels.length ? installedModels.map(m=><span key={m.name}>{m.name}<small>{formatSize(m.size)}</small></span>) : <p>{ollamaOnline?"Nessun modello ancora installato.":"Avvia Ollama per vedere i modelli disponibili."}</p>}</div>

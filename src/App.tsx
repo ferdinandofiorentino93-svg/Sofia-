@@ -130,6 +130,11 @@ function App() {
   useEffect(() => {
     if (androidModelId) localStorage.setItem("sofia-android-model", androidModelId);
   }, [androidModelId]);
+  useEffect(() => {
+    if (runtime?.platform !== "android" || !androidModelStatus) return;
+    const selectedIsInstalled = androidModelStatus.models.some(model => model.id === activeAndroidModelId && model.installed);
+    setOllamaOnline(selectedIsInstalled);
+  }, [runtime?.platform, activeAndroidModelId, androidModelStatus]);
 
   async function boot() {
     try {

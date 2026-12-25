@@ -467,27 +467,63 @@ function App() {
   }
 
   async function downloadModel(model: string) {
-    if (runtime?.platform === "android" && !localStorage.getItem("sofia-ollama-base-url")) {
-      setError("Per scaricare il modello, collega prima Sofia al PC che esegue Ollama. Inserisci l'indirizzo IP del PC nel riquadro di connessione qui sotto.");
-      document.getElementById("android-ollama-setup")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (runtime?.platform === "android") {
+      const localModel = getOnDeviceModel(model);
+      const freeStorage = runtime.freeStorage ?? 0;
+      if (!canDownloadOnDeviceModel(localModel, freeStorage)) {
+        setError(`Spazio libero insufficiente. Per installare ${localModel.name} servono almeno ${localModel.sizeLabel} più spazio temporaneo. Libera memoria sul telefono e riprova.`);
+        return;
+      }
+      if (!window.sofia.downloadLocalModel) {
+        setError("Il download dei modelli locali non è disponibile in questa build.");
+        return;
+      }
+      setBusy(`pull:${model}`);
+      setPullPercent(0);
+      setPullStatus(`Preparazione del download di ${localModel.name} sul telefono…`);
+      try {
+        await window.sofia.downloadLocalModel(localModel.id);
+        const status = await window.sofia.localModelStatus?.();
+        if (status) {
+          setAndroidModelStatus(status);
+          setInstalledModels(status.models.filter(item => item.installed).map(item => ({ name: item.name, size: item.sizeBytes })));
+          setOllamaOnline(status.models.some(item => item.id === model && item.installed));
+        }
+        setPullPercent(100);
+        setPullStatus("Modello scaricato e verificato. Caricamento nella memoria…");
+        if (window.sofia.loadLocalModel) {
+          await window.sofia.loadLocalModel(localModel.id);
+          const refreshed = await window.sofia.localModelStatus?.();
+          if (refreshed) setAndroidModelStatus(refreshed);
+        }
+        notify(`${localModel.name} scaricato e pronto sul telefono.`);
+      } catch (e) {
+        await refreshModels("android");
+        report(e);
+      } finally {
+        setBusy("");
+        window.setTimeout(() => { setPullStatus(""); setPullPercent(0); }, 5000);
+      }
       return;
     }
+
     if (!ollamaOnline) {
-      setError(runtime?.platform === "android"
-        ? "Il PC non è collegato. Avvia Ollama sul computer, controlla il Wi-Fi e premi «Salva e verifica connessione»."
-        : "Ollama non è raggiungibile. Avvialo prima di scaricare un modello.");
-      document.getElementById("android-ollama-setup")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setError("Ollama non è raggiungibile. Avvialo prima di scaricare un modello.");
       return;
     }
-    setPullStatus(runtime?.platform === "android" ? `Download di ${model} sul computer in corso…` : "Preparazione download…");
+    if (!window.sofia.ollamaPull) {
+      setError("Download Ollama non disponibile in questa versione desktop.");
+      return;
+    }
+    setPullStatus("Preparazione download…");
     setPullPercent(0);
     setBusy(`pull:${model}`);
     try {
       await window.sofia.ollamaPull(model);
-      await refreshModels();
+      await refreshModels("desktop");
       setPullPercent(100);
       setPullStatus("Modello pronto");
-      notify(runtime?.platform === "android" ? `${model} scaricato sul computer collegato.` : `${model} installato.`);
+      notify(`${model} installato.`);
     } catch (e) {
       report(e);
     } finally {

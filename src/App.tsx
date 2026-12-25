@@ -484,6 +484,21 @@ function App() {
     home: "La tua officina narrativa", ideas: "Taccuino creativo", manuscript: "Manoscritto",
     characters: "Atlante dei personaggi", places: "Atlante dei luoghi", search: "Memoria semantica", settings: "Impostazioni locali"
   };
+  const noProjectInfo: Record<Section, { eyebrow: string; description: string; detail: string }> = {
+    home: { eyebrow: "PANORAMICA", description: "La tua officina creativa è pronta.", detail: "Crea un progetto per iniziare a raccogliere il materiale della storia." },
+    ideas: { eyebrow: "TACCUINO CREATIVO", description: "Qui raccoglierai idee, dialoghi e scene.", detail: "Crea un progetto per salvare i tuoi appunti e ritrovarli in seguito." },
+    manuscript: { eyebrow: "MANOSCRITTO", description: "Qui scriverai e collegherai i capitoli.", detail: "Crea un progetto per iniziare il manoscritto e mantenere la continuità tra i capitoli." },
+    characters: { eyebrow: "ATLANTE DEI PERSONAGGI", description: "Qui costruirai le schede dei personaggi.", detail: "Crea un progetto per definire protagonisti, relazioni, obiettivi e archi narrativi." },
+    places: { eyebrow: "ATLANTE DEI LUOGHI", description: "Qui organizzerai le ambientazioni.", detail: "Crea un progetto per salvare luoghi, atmosfere e dettagli del mondo narrativo." },
+    search: { eyebrow: "MEMORIA SEMANTICA", description: "Qui potrai cercare tra idee e capitoli per significato.", detail: "Crea un progetto e aggiungi contenuti per attivare la ricerca nella tua storia." },
+    settings: { eyebrow: "PREFERENZE", description: "Configura il collegamento al modello linguistico.", detail: "Puoi configurare la connessione anche senza creare un progetto." }
+  };
+
+  function navigateTo(next: Section) {
+    setSection(next);
+    setError("");
+    document.querySelector(".page-scroll")?.scrollTo({ top: 0, behavior: "auto" });
+  }
 
   return (
     <div className="app-shell">
@@ -502,17 +517,25 @@ function App() {
         </button>
         <div className="side-divider"/>
         <div className="nav-caption">{!sidebarCollapsed && "IL LABORATORIO"}</div>
-        <nav className="side-nav">
+        <nav className="side-nav" aria-label="Navigazione principale">
           {nav.map(item => {
             const Icon = item.icon;
-            return <button key={item.id} className={`nav-item ${section === item.id ? "active" : ""}`} onClick={() => setSection(item.id)} title={item.label}>
+            return <button
+              type="button"
+              key={item.id}
+              data-section={item.id}
+              aria-current={section === item.id ? "page" : undefined}
+              className={`nav-item ${section === item.id ? "active" : ""}`}
+              onClick={() => navigateTo(item.id)}
+              title={item.label}
+            >
               <Icon size={18}/>{!sidebarCollapsed && <><span>{item.label}</span>{item.count !== undefined && <em>{item.count}</em>}</>}
             </button>;
           })}
         </nav>
         <div className="side-bottom">
           <div className="local-status"><span className={ollamaOnline ? "status-dot online" : "status-dot"}/>{!sidebarCollapsed && <span>{ollamaOnline ? "AI locale connessa" : "AI locale non connessa"}</span>}</div>
-          <button className={`nav-item ${section === "settings" ? "active" : ""}`} onClick={() => setSection("settings")} title="Impostazioni"><Settings size={18}/>{!sidebarCollapsed && <span>Impostazioni</span>}</button>
+          <button type="button" className={`nav-item ${section === "settings" ? "active" : ""}`} onClick={() => navigateTo("settings")} title="Impostazioni" aria-current={section === "settings" ? "page" : undefined}><Settings size={18}/>{!sidebarCollapsed && <span>Impostazioni</span>}</button>
           {!sidebarCollapsed && <div className="privacy-note"><div className="privacy-icon"><HardDrive size={14}/></div><span>I tuoi testi restano sul dispositivo. Nessun cloud obbligatorio.</span></div>}
         </div>
       </aside>
@@ -527,7 +550,7 @@ function App() {
           </div>
         </header>
 
-        <div className="page-scroll">
+        <div className="page-scroll" key={`${section}:${project?.id ?? "no-project"}`}>
           {!project && section === "home" ? (
             <div className="welcome-screen">
               <div className="welcome-orb"><Feather size={34}/></div>
@@ -539,11 +562,11 @@ function App() {
             </div>
           ) : !project && section !== "settings" ? (
             <div className="content-wrap empty-project-page">
-              <PageIntro eyebrow="PRIMO PASSO" title={sectionTitles[section]} description="La navigazione è disponibile. Per lavorare in questa sezione, crea prima un progetto: raccoglierai qui idee, capitoli, personaggi, luoghi e ricerche."/>
+              <PageIntro eyebrow={noProjectInfo[section].eyebrow} title={sectionTitles[section]} description={noProjectInfo[section].description}/>
               <div className="panel empty-project-panel">
                 <div className="panel-round-icon"><BookOpen size={20}/></div>
-                <h3>Comincia da un nuovo progetto</h3>
-                <p>Ogni progetto ha il proprio archivio locale e tiene separate le storie, le note e le schede dei personaggi.</p>
+                <h3>{noProjectInfo[section].detail}</h3>
+                <p>La barra laterale resta sempre attiva: puoi passare da una sezione all'altra e creare il progetto quando sei pronto.</p>
                 <button className="primary-btn" onClick={() => setCreateProjectOpen(true)}><Plus size={16}/> Crea il primo progetto</button>
                 <button className="text-btn" onClick={() => setSection("settings")}><Cpu size={15}/> Oppure configura Ollama</button>
               </div>

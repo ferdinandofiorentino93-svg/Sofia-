@@ -7,91 +7,52 @@ if (!fs.existsSync(manifestPath)) {
 }
 
 let xml = fs.readFileSync(manifestPath, "utf8");
-const permissions = [
-  "android.permission.INTERNET",
-  "android.permission.ACCESS_NETWORK_STATE",
-  // Declared now for Android 17 (API 37); older Android releases ignore it.
-  "android.permission.ACCESS_LOCAL_NETWORK"
-];
-
-for (const permission of permissions) {
-  const declaration = `    <uses-permission android:name="${permission}" />`;
-  if (!xml.includes(`android:name="${permission}"`)) {
-    xml = xml.replace("<application", declaration + "\n    <application");
-  }
+if (!xml.includes('android.permission.INTERNET')) {
+  xml = xml.replace("<application", '    <uses-permission android:name="android.permission.INTERNET" />\n    <application');
 }
 
-xml = xml.replace(
-  /<application([^>]*)>/,
-  (_match, attributes) => {
-    const cleaned = attributes.replace(/\sandroid:usesCleartextTraffic="[^"]*"/, "");
-    return `<application${cleaned} android:usesCleartextTraffic="true">`;
-  }
-);
-
+// LiteRT-LM can try GPU and fall back to CPU when OpenCL is unavailable.
+const nativeLibraries = [
+  '        <uses-native-library android:name="libvndksupport.so" android:required="false" />',
+  '        <uses-native-library android:name="libOpenCL.so" android:required="false" />'
+];
+for (const declaration of nativeLibraries) {
+  const name = declaration.match(/android:name="([^"]+)"/)[1];
+  if (!xml.includes(name)) xml = xml.replace("</application>", declaration + "\n    </application>");
+}
+xml = xml.replace(/\sandroid:usesCleartextTraffic="[^"]*"/, "");
 fs.writeFileSync(manifestPath, xml);
-console.log("Android manifest configurato per rete e server Ollama nella LAN.");
+console.log("Android manifest configurato per il download sicuro dei modelli e l'inferenza locale.");
 
+const appGradlePath = path.resolve("android/app/build.gradle");
+if (!fs.existsSync(appGradlePath)) throw new Error("android/app/build.gradle non trovato.");
+let appGradle = fs.readFileSync(appGradlePath, "utf8");
+const runtimeDependency = "    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.18.0'";
+if (!appGradle.includes("com.google.ai.edge.litertlm:litertlm-android")) {
+  if (!/dependencies\s*\{/.test(appGradle)) throw new Error("Blocco dependencies non trovato in android/app/build.gradle.");
+  appGradle = appGradle.replace(/dependencies\s*\{/, match => match + "\n" + runtimeDependency);
+  fs.writeFileSync(appGradlePath, appGradle);
+}
+console.log("LiteRT-LM Android 0.18.0 aggiunto alle dipendenze Gradle.");
 
 const variablesPath = path.resolve("android/variables.gradle");
-if (!fs.existsSync(variablesPath)) {
-  throw new Error("variables.gradle non trovato: il progetto Android non è stato generato correttamente.");
-}
+if (!fs.existsSync(variablesPath)) throw new Error("variables.gradle non trovato.");
 let variables = fs.readFileSync(variablesPath, "utf8");
 variables = variables.replace(/compileSdkVersion\s*=\s*\d+/, "compileSdkVersion = 36");
 variables = variables.replace(/targetSdkVersion\s*=\s*\d+/, "targetSdkVersion = 36");
+variables = variables.replace(/minSdkVersion\s*=\s*\d+/, "minSdkVersion = 24");
 fs.writeFileSync(variablesPath, variables);
-console.log("Android SDK impostato su API 36 per la build CI.");
-// Native runtime permission used by Android 17 when connecting to LAN Ollama hosts.
+
 const javaRoot = path.resolve("android/app/src/main/java/it/sofia/studio");
 fs.mkdirSync(javaRoot, { recursive: true });
+const pluginSource = "package it.sofia.studio;\n\nimport android.app.ActivityManager;\nimport android.content.Context;\nimport android.os.Build;\nimport android.os.StatFs;\nimport com.getcapacitor.JSArray;\nimport com.getcapacitor.JSObject;\nimport com.getcapacitor.Plugin;\nimport com.getcapacitor.PluginCall;\nimport com.getcapacitor.PluginMethod;\nimport com.getcapacitor.annotation.CapacitorPlugin;\nimport com.google.ai.edge.litertlm.Backend;\nimport com.google.ai.edge.litertlm.Contents;\nimport com.google.ai.edge.litertlm.Conversation;\nimport com.google.ai.edge.litertlm.ConversationConfig;\nimport com.google.ai.edge.litertlm.Engine;\nimport com.google.ai.edge.litertlm.EngineConfig;\nimport com.google.ai.edge.litertlm.Message;\nimport java.io.BufferedInputStream;\nimport java.io.BufferedOutputStream;\nimport java.io.File;\nimport java.io.FileInputStream;\nimport java.io.FileOutputStream;\nimport java.io.InputStream;\nimport java.net.HttpURLConnection;\nimport java.net.URL;\nimport java.security.MessageDigest;\nimport java.util.concurrent.ExecutorService;\nimport java.util.concurrent.Executors;\n\n@CapacitorPlugin(name = \"OnDeviceAI\")\npublic class OnDeviceAIPlugin extends Plugin {\n    private static final String GEMMA_ID = \"gemma4-e2b-it\";\n    private static final String QWEN_ID = \"qwen3-0.6b\";\n    private static final long QWEN_BYTES = 613722264L;\n    private static final String QWEN_SHA = \"c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108\";\n    private static final String GEMMA_SHA = \"3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415\";\n\n    private final ExecutorService worker = Executors.newSingleThreadExecutor();\n    private Engine engine;\n    private String loadedModelId = \"\";\n\n    private static final class ModelSpec {\n        final String id;\n        final String displayName;\n        final String fileName;\n        final String url;\n        final long expectedBytes;\n        final String sha256;\n\n        ModelSpec(String id, String displayName, String fileName, String url, long expectedBytes, String sha256) {\n            this.id = id;\n            this.displayName = displayName;\n            this.fileName = fileName;\n            this.url = url;\n            this.expectedBytes = expectedBytes;\n            this.sha256 = sha256;\n        }\n    }\n\n    private ModelSpec spec(String id) {\n        if (GEMMA_ID.equals(id)) {\n            return new ModelSpec(\n                GEMMA_ID,\n                \"Gemma 4 E2B IT\",\n                \"gemma-4-E2B-it.litertlm\",\n                \"https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm\",\n                0L,\n                GEMMA_SHA\n            );\n        }\n        if (QWEN_ID.equals(id)) {\n            return new ModelSpec(\n                QWEN_ID,\n                \"Qwen3 0.6B\",\n                \"Qwen3-0.6B.litertlm\",\n                \"https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B.litertlm\",\n                QWEN_BYTES,\n                QWEN_SHA\n            );\n        }\n        throw new IllegalArgumentException(\"Modello locale non riconosciuto.\");\n    }\n\n    private File modelsDirectory() {\n        File dir = new File(getContext().getFilesDir(), \"models\");\n        if (!dir.exists() && !dir.mkdirs()) {\n            throw new IllegalStateException(\"Impossibile creare la cartella privata dei modelli.\");\n        }\n        return dir;\n    }\n\n    private File modelFile(ModelSpec spec) {\n        return new File(modelsDirectory(), spec.fileName);\n    }\n\n    private File verifiedMarker(ModelSpec spec) {\n        return new File(modelsDirectory(), spec.fileName + \".verified\");\n    }\n\n    @PluginMethod\n    public void getDeviceInfo(PluginCall call) {\n        try {\n            ActivityManager manager = (ActivityManager) getContext().getSystemService(Context.ACTIVITY_SERVICE);\n            ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();\n            manager.getMemoryInfo(memory);\n            StatFs storage = new StatFs(getContext().getFilesDir().getAbsolutePath());\n\n            JSObject result = new JSObject();\n            result.put(\"platform\", \"android\");\n            result.put(\"arch\", Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : \"unknown\");\n            result.put(\"totalMemory\", memory.totalMem);\n            result.put(\"freeMemory\", memory.availMem);\n            result.put(\"freeStorage\", storage.getAvailableBytes());\n            result.put(\"cpuCount\", Runtime.getRuntime().availableProcessors());\n            result.put(\"cpuModel\", (Build.MANUFACTURER + \" \" + Build.MODEL + \" · \" + Build.HARDWARE).trim());\n            result.put(\"deviceModel\", Build.MODEL);\n            result.put(\"appVersion\", \"0.2.0\");\n            call.resolve(result);\n        } catch (Exception error) {\n            call.reject(\"Lettura delle caratteristiche del telefono non riuscita: \" + error.getMessage(), error);\n        }\n    }\n\n    @PluginMethod\n    public void getModelStatus(PluginCall call) {\n        JSArray models = new JSArray();\n        for (String id : new String[] { GEMMA_ID, QWEN_ID }) {\n            ModelSpec spec = spec(id);\n            File file = modelFile(spec);\n            boolean installed = file.isFile() && file.length() > 0 && verifiedMarker(spec).isFile();\n            JSObject item = new JSObject();\n            item.put(\"id\", spec.id);\n            item.put(\"name\", spec.displayName);\n            item.put(\"fileName\", spec.fileName);\n            item.put(\"installed\", installed);\n            item.put(\"sizeBytes\", installed ? file.length() : 0);\n            models.put(item);\n        }\n        JSObject result = new JSObject();\n        result.put(\"models\", models);\n        result.put(\"loadedModelId\", loadedModelId);\n        call.resolve(result);\n    }\n\n    @PluginMethod\n    public void downloadModel(PluginCall call) {\n        String modelId = call.getString(\"modelId\", \"\");\n        worker.execute(() -> {\n            File partial = null;\n            HttpURLConnection connection = null;\n            try {\n                ModelSpec spec = spec(modelId);\n                File destination = modelFile(spec);\n                if (destination.isFile() && verifiedMarker(spec).isFile()) {\n                    JSObject ready = new JSObject();\n                    ready.put(\"modelId\", modelId);\n                    ready.put(\"sizeBytes\", destination.length());\n                    ready.put(\"alreadyDownloaded\", true);\n                    call.resolve(ready);\n                    return;\n                }\n                if (destination.exists()) destination.delete();\n                verifiedMarker(spec).delete();\n\n                partial = new File(destination.getAbsolutePath() + \".part\");\n                if (partial.exists()) partial.delete();\n\n                connection = (HttpURLConnection) new URL(spec.url).openConnection();\n                connection.setInstanceFollowRedirects(true);\n                connection.setConnectTimeout(25000);\n                connection.setReadTimeout(120000);\n                connection.setRequestProperty(\"User-Agent\", \"SofiaStudio-Android/0.2\");\n                connection.setRequestProperty(\"Accept\", \"application/octet-stream\");\n\n                int responseCode = connection.getResponseCode();\n                if (responseCode < 200 || responseCode >= 300) {\n                    throw new IllegalStateException(\"Il server del modello ha risposto con HTTP \" + responseCode + \".\");\n                }\n\n                long responseLength = connection.getContentLengthLong();\n                if (spec.expectedBytes > 0 && responseLength > 0 && responseLength != spec.expectedBytes) {\n                    throw new IllegalStateException(\"Dimensione del modello inattesa. Download annullato per proteggere il dispositivo.\");\n                }\n                long total = responseLength > 0 ? responseLength : spec.expectedBytes;\n                long downloaded = 0L;\n                try (InputStream input = new BufferedInputStream(connection.getInputStream());\n                     BufferedOutputStream output = new BufferedOutputStream(new FileOutputStream(partial))) {\n                    byte[] buffer = new byte[1024 * 1024];\n                    long lastUpdate = 0L;\n                    int count;\n                    while ((count = input.read(buffer)) != -1) {\n                        output.write(buffer, 0, count);\n                        downloaded += count;\n                        long now = System.currentTimeMillis();\n                        if (now - lastUpdate >= 250) {\n                            JSObject progress = new JSObject();\n                            progress.put(\"status\", \"Download di \" + spec.displayName + \" sul telefono…\");\n                            progress.put(\"completed\", downloaded);\n                            progress.put(\"total\", total > 0 ? total : downloaded);\n                            notifyListeners(\"modelDownloadProgress\", progress);\n                            lastUpdate = now;\n                        }\n                    }\n                }\n                if (downloaded <= 0 || !partial.isFile()) {\n                    throw new IllegalStateException(\"Il file del modello è vuoto o incompleto.\");\n                }\n                if (spec.expectedBytes > 0 && downloaded != spec.expectedBytes) {\n                    throw new IllegalStateException(\"Il file scaricato ha una dimensione diversa da quella ufficiale.\");\n                }\n                if (responseLength > 0 && downloaded != responseLength) {\n                    throw new IllegalStateException(\"Il download è incompleto: ricevuti \" + downloaded + \" byte su \" + responseLength + \".\");\n                }\n\n                String actualSha = sha256(partial);\n                if (!spec.sha256.equalsIgnoreCase(actualSha)) {\n                    throw new IllegalStateException(\"Verifica SHA-256 non riuscita. Il file è stato scartato.\");\n                }\n                if (!partial.renameTo(destination)) {\n                    throw new IllegalStateException(\"Impossibile salvare il modello nella memoria privata dell'app.\");\n                }\n                if (!verifiedMarker(spec).createNewFile()) {\n                    throw new IllegalStateException(\"Impossibile completare la verifica del modello.\");\n                }\n\n                JSObject progress = new JSObject();\n                progress.put(\"status\", \"Download completato e verificato\");\n                progress.put(\"completed\", downloaded);\n                progress.put(\"total\", downloaded);\n                notifyListeners(\"modelDownloadProgress\", progress);\n\n                JSObject result = new JSObject();\n                result.put(\"modelId\", modelId);\n                result.put(\"sizeBytes\", downloaded);\n                result.put(\"alreadyDownloaded\", false);\n                call.resolve(result);\n            } catch (Exception error) {\n                call.reject(error.getMessage() == null ? \"Download del modello non riuscito.\" : error.getMessage(), error);\n            } finally {\n                if (connection != null) connection.disconnect();\n                if (partial != null && partial.exists()) partial.delete();\n            }\n        });\n    }\n\n    @PluginMethod\n    public void loadModel(PluginCall call) {\n        String modelId = call.getString(\"modelId\", \"\");\n        worker.execute(() -> {\n            try {\n                ensureEngine(modelId);\n                JSObject result = new JSObject();\n                result.put(\"ready\", true);\n                result.put(\"modelId\", modelId);\n                call.resolve(result);\n            } catch (Throwable error) {\n                call.reject(\"Caricamento del modello sul telefono non riuscito: \" + error.getMessage(), error);\n            }\n        });\n    }\n\n    @PluginMethod\n    public void generate(PluginCall call) {\n        String modelId = call.getString(\"modelId\", \"\");\n        String system = call.getString(\"system\", \"Sei un assistente creativo che scrive in italiano.\");\n        String prompt = call.getString(\"prompt\", \"\");\n        worker.execute(() -> {\n            try {\n                if (prompt.trim().isEmpty()) throw new IllegalArgumentException(\"La richiesta di scrittura è vuota.\");\n                ensureEngine(modelId);\n                Conversation conversation = engine.createConversation(\n                    new ConversationConfig(Contents.Companion.of(system))\n                );\n                try {\n                    Message response = conversation.sendMessage(prompt);\n                    JSObject result = new JSObject();\n                    result.put(\"text\", response.toString());\n                    result.put(\"modelId\", modelId);\n                    call.resolve(result);\n                } finally {\n                    conversation.close();\n                }\n            } catch (Throwable error) {\n                call.reject(\"Generazione locale non riuscita: \" + error.getMessage(), error);\n            }\n        });\n    }\n\n    private void ensureEngine(String modelId) throws Exception {\n        ModelSpec spec = spec(modelId);\n        File file = modelFile(spec);\n        if (!file.isFile() || !verifiedMarker(spec).isFile()) {\n            throw new IllegalStateException(\"Scarica prima il modello nella sezione Impostazioni.\");\n        }\n        if (engine != null && modelId.equals(loadedModelId)) return;\n        closeEngine();\n\n        String cachePath = getContext().getCacheDir().getAbsolutePath();\n        try {\n            Engine gpuEngine = new Engine(new EngineConfig(\n                file.getAbsolutePath(), new Backend.GPU(), null, null, 4096, null, cachePath\n            ));\n            gpuEngine.initialize();\n            engine = gpuEngine;\n        } catch (Throwable gpuError) {\n            Engine cpuEngine = new Engine(new EngineConfig(\n                file.getAbsolutePath(), new Backend.CPU(null, null), null, null, 4096, null, cachePath\n            ));\n            cpuEngine.initialize();\n            engine = cpuEngine;\n        }\n        loadedModelId = modelId;\n    }\n\n    private void closeEngine() {\n        if (engine != null) {\n            try { engine.close(); } catch (Exception ignored) {}\n            engine = null;\n        }\n        loadedModelId = \"\";\n    }\n\n    private String sha256(File file) throws Exception {\n        MessageDigest digest = MessageDigest.getInstance(\"SHA-256\");\n        try (InputStream input = new BufferedInputStream(new FileInputStream(file))) {\n            byte[] buffer = new byte[1024 * 1024];\n            int count;\n            while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);\n        }\n        StringBuilder hex = new StringBuilder();\n        for (byte value : digest.digest()) hex.append(String.format(\"%02x\", value & 0xff));\n        return hex.toString();\n    }\n\n    @Override\n    protected void handleOnDestroy() {\n        worker.execute(this::closeEngine);\n        worker.shutdown();\n        super.handleOnDestroy();\n    }\n}";
+fs.writeFileSync(path.join(javaRoot, "OnDeviceAIPlugin.java"), pluginSource);
 
-const pluginSource = `package it.sofia.studio;
-
-import android.os.Build;
-import com.getcapacitor.JSObject;
-import com.getcapacitor.PermissionState;
-import com.getcapacitor.Plugin;
-import com.getcapacitor.PluginCall;
-import com.getcapacitor.PluginMethod;
-import com.getcapacitor.annotation.CapacitorPlugin;
-import com.getcapacitor.annotation.Permission;
-import com.getcapacitor.annotation.PermissionCallback;
-
-@CapacitorPlugin(
-    name = "LocalNetworkPermission",
-    permissions = {
-        @Permission(alias = "localNetwork", strings = {"android.permission.ACCESS_LOCAL_NETWORK"})
-    }
-)
-public class LocalNetworkPermissionPlugin extends Plugin {
-    @PluginMethod
-    public void request(PluginCall call) {
-        if (Build.VERSION.SDK_INT < 37 || getPermissionState("localNetwork") == PermissionState.GRANTED) {
-            JSObject result = new JSObject();
-            result.put("granted", true);
-            call.resolve(result);
-            return;
-        }
-        requestPermissionForAlias("localNetwork", call, "localNetworkPermissionResult");
-    }
-
-    @PermissionCallback
-    private void localNetworkPermissionResult(PluginCall call) {
-        if (getPermissionState("localNetwork") == PermissionState.GRANTED) {
-            JSObject result = new JSObject();
-            result.put("granted", true);
-            call.resolve(result);
-        } else {
-            call.reject("Per collegarsi a Ollama nella rete locale serve il permesso Dispositivi nelle vicinanze.");
-        }
-    }
-}
-`;
-fs.writeFileSync(path.join(javaRoot, "LocalNetworkPermissionPlugin.java"), pluginSource);
+const legacyPlugin = path.join(javaRoot, "LocalNetworkPermissionPlugin.java");
+if (fs.existsSync(legacyPlugin)) fs.unlinkSync(legacyPlugin);
 
 const activityPath = path.join(javaRoot, "MainActivity.java");
-const activitySource = `package it.sofia.studio;
+const activitySource = \`package it.sofia.studio;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
@@ -99,9 +60,10 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(LocalNetworkPermissionPlugin.class);
+        registerPlugin(OnDeviceAIPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
-`;
+\`;
 fs.writeFileSync(activityPath, activitySource);
+console.log("Bridge Android on-device AI configurato: diagnosi hardware, download verificato, caricamento e generazione locale.");
